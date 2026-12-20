@@ -1,11 +1,13 @@
 // Pixel Press • mono PCM for both Web Audio and the video encoder.
 // The same timing and seed produce the same take on every playback.
 (typeof window === 'undefined' ? globalThis : window).pressAudio =
-function pressAudio(seconds, count, sampleRate = 44100) {
+function pressAudio(seconds, count, sampleRate = 44100, strength = .75) {
   const out = new Float32Array(Math.round(seconds * sampleRate));
   const cycle = (seconds - 2) / count;
   const tau = 2 * Math.PI;
   const {sin, exp, min, max} = Math;
+  const pressure = min(1, max(0, (strength - .9) * 10));
+  const steel = pressure * pressure * (3 - 2 * pressure);
   let seed = 0x54fda359;
   function random() {
     seed ^= seed << 13;
@@ -37,7 +39,7 @@ function pressAudio(seconds, count, sampleRate = 44100) {
   }
 
   function piston(at, duration, up) {
-    const air = noiseBand(750, up ? 4200 : 2800);
+    const air = noiseBand(530, up ? 2700 : 2100);
     const rumble = noiseBand(70, 510);
     let phase = 0;
     mix(at, duration, (t, u) => {
@@ -45,19 +47,37 @@ function pressAudio(seconds, count, sampleRate = 44100) {
       phase += tau * (91 + 32 * speed + 28 * (up ? u : 1 - u)) / sampleRate;
       const motor = sin(phase) + 0.45 * sin(2 * phase) + 0.22 * sin(4 * phase);
       const gain = speed * (up ? 1.1 - u : 0.55 + u);
-      return gain * (0.055 * motor + 0.15 * air() + 0.68 * rumble());
+      return gain * (0.051 * motor + 0.12 * air() + 0.61 * rumble());
     });
   }
 
   function hit(at, volume, pitch) {
-    const snap = noiseBand(430, 3900);
+    const snap = noiseBand(320, 2100);
     mix(at, 0.4 / pitch, t => {
       t *= pitch;
       const p = tau * (69 * t + 3.2 * (1 - exp(-38 * t)));
       const thud = sin(p) + 0.52 * sin(2 * p) + 0.23 * sin(3 * p);
-      const click = 0.8 * snap() + 0.16 * sin(tau * 525 * t);
-      return volume * (1 - exp(-1300 * t)) *
-        (0.61 * thud * exp(-17 * t) + click * exp(-79 * t));
+      const click = 0.40 * snap() + 0.09 * sin(tau * 455 * t);
+      return volume * (1 - exp(-480 * t)) *
+        (0.49 * thud * exp(-17 * t) + click * exp(-79 * t));
+    });
+  }
+
+  // The head meets the anvil at the bottom of the stroke. A short contact
+  // transient excites the plate's inharmonic modes, then the frame rings out.
+  function metalStrike(at) {
+    if (!steel) return;
+    const snap = noiseBand(950, 5900);
+    mix(at, .32, (t, u) => {
+      const p = tau * t;
+      const body = .68 * sin(122 * p + 1.6 * (1 - exp(-108 * t))) * exp(-23 * t);
+      const ring = .34 * sin(386 * p) * exp(-16 * t)
+                 + .22 * sin(921 * p) * exp(-21 * t)
+                 + .14 * sin(1664 * p) * exp(-28 * t)
+                 + .08 * sin(2731 * p) * exp(-51 * t)
+                 + .05 * sin(3652 * p) * exp(-70 * t);
+      return steel * (1 - exp(-3500 * t)) * (1 - u * u) *
+        (body + ring + .88 * snap() * exp(-142 * t));
     });
   }
 
@@ -66,8 +86,8 @@ function pressAudio(seconds, count, sampleRate = 44100) {
     const duration = min(0.17, 66 / hz);
     mix(at, duration, (t, u) => {
       const p = tau * hz * t * (0.76 + 0.87 * u);
-      return volume * (1 - exp(-65 * u)) * exp(-5.6 * u) *
-        (sin(p) + 0.21 * sin(2 * p));
+      return volume * (1 - exp(-47 * u)) * exp(-5.6 * u) *
+        (sin(p) + 0.12 * sin(2 * p));
     });
   }
 
@@ -76,7 +96,7 @@ function pressAudio(seconds, count, sampleRate = 44100) {
     const amount = level / max(count - 1, 1);
     hit(at(0.115), 0.16, 3.3);
     piston(at(0.12), 0.28 * cycle, false);
-    hit(at(0.4), 1, 1.08 - amount * 0.12);
+    hit(at(0.4), 1 - .38 * steel, 1.08 - amount * 0.12);
     bubble(at(0.4) + 0.021, 245 + 75 * amount, 0.29);
 
     const foam = noiseBand(280, 2200);
@@ -85,7 +105,7 @@ function pressAudio(seconds, count, sampleRate = 44100) {
     const pops = 2 + level * 3;
     for (let i = 0; i < pops; i++) {
       const u = (i + random()) / pops;
-      bubble(at(0.415 + 0.13 * u), 345 + 600 * random() + 130 * u,
+      bubble(at(0.415 + 0.13 * u), 310 + 460 * random() + 110 * u,
         (0.11 + 0.08 * random()) / (1 + amount));
     }
 
@@ -97,12 +117,15 @@ function pressAudio(seconds, count, sampleRate = 44100) {
     bubble(at(0.881), 710 + 200 * amount, 0.09);
   }
 
+  // Add after all bubble sounds to preserve the same seeded take at any force.
+  for (let level = 0; level < count; level++) metalStrike((level + .53) * cycle);
+
   // A glassy arpeggio as the camera moves overhead.
   [523.25, 659.26, 783.99, 1174.66, 1567.98, 2093].forEach((hz, i) => {
     mix(seconds - 2 + i * 0.1, 1.43, (t, u) => {
       const p = tau * hz * t;
       const tone = sin(p) + 0.36 * sin(p * 1.006) + 0.2 * sin(p * 2.71) * exp(-17 * t);
-      return 0.113 * (1 - i * 0.086) * (1 - exp(-280 * t)) *
+      return 0.092 * (1 - i * 0.096) * (1 - exp(-160 * t)) *
         exp(-4.3 * t) * (1 - u) * tone;
     });
   });
@@ -113,7 +136,7 @@ function pressAudio(seconds, count, sampleRate = 44100) {
   const d3 = Math.round(0.061 * sampleRate);
   for (let i = 0; i < out.length; i++) {
     if (i >= d3) out[i] += 0.10 * out[i - d1] - 0.09 * out[i - d2] + 0.06 * out[i - d3];
-    out[i] = 0.84 * Math.tanh(2.42 * out[i]) * min(1, (out.length - 1 - i) / (0.04 * sampleRate));
+    out[i] = 0.78 * Math.tanh(1.47 * out[i]) * min(1, (out.length - 1 - i) / (0.04 * sampleRate));
   }
   return out;
 };

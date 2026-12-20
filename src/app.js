@@ -1,15 +1,16 @@
-import {createIcons,createElement, CircleQuestionMark,Image, RotateCcw,Upload, SlidersHorizontal,Plus, Play, Pause, Maximize, Film, ChevronDown, Grid2x2, Volume2, Download,Zap, Box, Clapperboard,FileCode,X} from 'lucide'
-import {Studio,captionCanvas} from './studio'
+import {createIcons,createElement, CircleQuestionMark,Image, RotateCcw,Upload, SlidersHorizontal,Plus, Play, Pause, Maximize, Film, ChevronDown, Grid2x2, Volume2, Download, Clapperboard,X} from 'lucide'
+import {Studio} from './studio'
 import {strawberry,pixels} from './pixels'
-import {api,blender,encode,python} from './export'
+import {encode} from './export'
+import {decodeImage} from './images'
 
 const $=id=>document.getElementById(id)
 const all=q=>[...document.querySelectorAll(q)]
 const selected=id=>document.querySelector('#'+id+' [aria-pressed=true]')?.dataset.v
 const elapsed=t=>'0:'+String(Math.floor(t)).padStart(2,'0')
-createIcons({icons:{CircleQuestionMark,Image,RotateCcw,Upload,SlidersHorizontal,Plus,Play,Maximize,Film,ChevronDown,Grid2x2,Volume2,Download,Zap,Box,Clapperboard,FileCode,X}})
+createIcons({icons:{CircleQuestionMark,Image,RotateCcw,Upload,SlidersHorizontal,Plus,Play,Maximize,Film,ChevronDown,Grid2x2,Volume2,Download,Clapperboard,X}})
 let studio,levels,source=strawberry(),time=6.22,poster=true,playing=false,startTime,track,ctx,job
-let raf,info={},sampleCache={},lastURL
+let raf,sampleCache={},lastURL,previousSize
 try{studio=new Studio($('view'))}catch(e){console.warn(e);$('noGPU').hidden=false}
 function config(){
   const width=+$('resolution').value
@@ -24,15 +25,24 @@ function progress(value,msg){
   $('percent').textContent=Math.round(value*100)+'%'
   $('status').textContent=msg;$('working').querySelector('progress').value=value
 }
-function syncEngine(){
-  const isBlender=selected('engine')==='blender'
-  const supported=isBlender?info.blender&&info.ffmpeg:studio&&window.VideoEncoder
-  $('video').disabled=!supported
-  $('note').textContent=isBlender?
-    (!info.blender?(location.protocol==='file:'?'Для рендера в Blender откройте «Запустить.command» из папки проекта.':'Blender не найден. Можно скачать скрипт .py.') :
-      !info.ffmpeg?'Для сборки MP4 установите FFmpeg.':'Рендер Cycles может занять несколько минут. Свет и материалы будут отличаться.'):
-    (supported?'Быстрый экспорт как в предпросмотре.':'Для экспорта откройте страницу в Chrome с аппаратным ускорением.')
-  $('project').querySelector('span').textContent=info.blender?'Скачать сцену .blend':'Скачать скрипт .py'
+function summary(c){
+  $('format').textContent=c.width+' × '+c.height+' · '+c.fps+' fps'
+  $('length').textContent=c.seconds+' с'
+  $('video').disabled=!studio||!window.VideoEncoder
+  $('note').textContent=$('video').disabled?'Откройте страницу в Chrome с аппаратным ускорением.':
+    !lastURL?'После генерации можно посмотреть ролик и решить, стоит ли его скачивать.':
+    $('movie').hidden?'Предыдущий ролик сохранится до следующей успешной генерации.':
+    'MP4 готов · '+previousSize+' МБ'
+}
+function preview(showMovie){
+  pause()
+  $('movie').pause()
+  $('movie').hidden=$('ready').hidden=!showMovie
+  $('view').hidden=$('transport').hidden=showMovie
+  $('watch').hidden=showMovie
+  $('save').querySelector('span').textContent=showMovie?'Скачать MP4':'Скачать прошлый MP4'
+  summary(config())
+  if(!showMovie)draw()
 }
 function bar(input){
   input.style.setProperty('--val',((input.value-input.min)/(input.max-input.min))*100+'%')
@@ -47,8 +57,8 @@ function draw(){
 }
 function sound(c){
   if(!$('sound').checked)return null
-  const key=c.seconds+'-'+c.levels.length
-  if(sampleCache.key!==key)sampleCache={key,data:window.pressAudio(c.seconds,c.levels.length)}
+  const key=[c.seconds,c.levels.length,c.strength].join('-')
+  if(sampleCache.key!==key)sampleCache={key,data:window.pressAudio(c.seconds,c.levels.length,44100,c.strength)}
   return sampleCache.data
 }
 function pause(){
@@ -68,6 +78,11 @@ function loop(){
 }
 function play(){
   if(job||!studio)return
+  if(!$('movie').hidden){
+    if($('movie').paused)$('movie').play().catch(()=>warn('Не удалось воспроизвести видео.'))
+    else $('movie').pause()
+    return
+  }
   if(playing){pause();return}
   const c=config()
   if(time>=c.seconds-.01||poster)time=0
@@ -86,21 +101,22 @@ function play(){
   $('play').setAttribute('aria-label','Пауза')
   loop()
 }
-function resetResult(){
-  $('result').hidden=true
-  if(lastURL){URL.revokeObjectURL(lastURL);lastURL=null}
-  warn()
-}
 function adjust(what){
   if(job)return
-  resetResult()
-  if(what==='engine'){syncEngine();return}
+  warn()
+  if(!$('movie').hidden)preview(false)
   const c=config(),period=(c.seconds-2)/c.levels.length
-  const wasPlaying=playing
+  summary(c)
+  const wasPlaying=playing&&what!=='strength'
   pause()
   $('seconds').textContent=c.seconds+' с';$('power').textContent=$('strength').value+'%'
   bar($('strength'));bar($('duration'))
-  if(poster)time=period*(Math.min(3,c.levels.length-1)+.115)
+  if(what==='strength'){
+    const level=poster?Math.min(3,c.levels.length-1):Math.min(c.levels.length-1,Math.floor(time/period))
+    time=period*(level+.55)
+    poster=true
+  }
+  else if(poster)time=period*(Math.min(3,c.levels.length-1)+.115)
   else if(what==='duration')time=time/+ $('seek').max*c.seconds
   $('seek').max=c.seconds
   draw()
@@ -115,20 +131,17 @@ let loading=false
 async function openFile(file){
   if(!file||job||loading)return
   loading=true
+  $('choose').disabled=true
   try{
-    if(file.size>64*1024*1024)throw Error('Максимальный размер PNG — 64 МБ.')
-    const head=new DataView(await file.slice(0,24).arrayBuffer())
-    if(head.byteLength<24||head.getUint32(0)!==0x89504e47||head.getUint32(4)!==0x0d0a1a0a)throw Error('Выберите файл PNG.')
-    if(head.getUint32(16)*head.getUint32(20)>64e6)throw Error('Уменьшите PNG до 64 мегапикселей.')
-    const bitmap=await createImageBitmap(file)
+    const bitmap=await decodeImage(file)
     source.close?.();source=bitmap
     $('filename').textContent=file.name
     $('dimensions').textContent=source.width+' × '+source.height+' px'
     $('restore').hidden=false
     $('crop').checked=false;$('crop').parentElement.hidden=source.width===source.height
     loadPixels()
-  }catch(e){warn(e.name==='Error'?e.message:'Не удалось открыть PNG. Попробуйте другую картинку.')}
-  finally{loading=false;$('file').value=''}
+  }catch(e){warn(e.message)}
+  finally{loading=false;$('file').value='';$('choose').disabled=false}
 }
 $('choose').onclick=()=>$('file').click()
 $('file').onchange=e=>openFile(e.target.files[0])
@@ -162,49 +175,53 @@ $('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('
 $('help').onclick=()=>$('guide').showModal()
 $('guide').querySelector('button').onclick=()=>$('guide').close()
 window.onkeydown=e=>{
-  if(e.code==='Space'&&!$('guide').open&&!e.target.matches('select,input[type=text]')&&!e.repeat){
+  if(e.code==='Space'&&!$('guide').open&&!e.target.matches('select,input[type=text],video')&&!e.repeat){
     if(e.target.matches('button:focus-visible')&&e.target.id!=='play')return
     e.preventDefault();play()
   }
 }
 function busy(value){
-  for(const el of all('.left input,.left button,#options input,#options select,#fps button,#engine button,#play,#seek'))el.disabled=value
-  $('working').hidden=!value;$('actions').hidden=value
+  for(const el of all('.left input,.left button,#options input,#options select,#fps button,#play,#seek'))el.disabled=value
+  $('working').hidden=!value
+  $('actions').hidden=value
+  $('result').hidden=value||!lastURL
 }
-async function run(render){
+async function run(){
   if(job||loading)return
-  pause();resetResult()
-  const c=config(),useBlender=render?selected('engine')==='blender':info.blender
+  const wasPreviewing=!$('movie').hidden
+  preview(false)
+  warn()
+  const c=config(),before=time
   job={cancelled:false}
   busy(true);progress(0,'Подготовка…')
-  const before=time
+  let completed=false
   try{
+    await document.fonts.ready
     await new Promise(r=>setTimeout(r,25))
-    const pcm=sound(c)
-    if((!render||useBlender)&&c.caption){
-      const ctx=captionCanvas(c.caption).getContext('2d')
-      const pixels=ctx.getImageData(0,0,960,112).data
-      let raw=''
-      for(let i=3;i<pixels.length;i+=4)raw+=String.fromCharCode(pixels[i])
-      c.captionMask=btoa(raw)
-    }
-    if(!render||useBlender)delete c.caption
-    const result=useBlender?await blender(c,render,pcm,progress,job):
-      render?await encode(studio,c,pcm,(p,msg)=>{progress(p,msg);tick(c.seconds*p)},job):python(c,pcm)
+    const result=await encode(studio,c,sound(c),(p,msg)=>{progress(p,msg);tick(c.seconds*p)},job)
     if(job.cancelled)return
-    const ext=render?'mp4':useBlender?'blend':'py'
-    const a=$('save')
-    a.href=typeof result==='string'?result:(lastURL=URL.createObjectURL(result))
-    a.download='Pixel Press - '+$('filename').textContent.replace(/\.png$/i,'')+'.'+ext
-    a.textContent='Готово · Скачать .'+ext+' ещё раз'
-    $('result').hidden=false;a.click()
-  }catch(e){console.error(e);warn(e.message==='Failed to fetch'?'Сервер недоступен. Откройте «Запустить.command» заново.':e.message)}
-  finally{job=null;busy(false);time=before;draw()}
+    const url=URL.createObjectURL(result)
+    const old=lastURL
+    $('movie').src=url
+    $('save').href=url
+    $('save').download='Pixel Press - '+$('filename').textContent.replace(/\.[^.]+$/,'')+'.mp4'
+    previousSize=(result.size/1048576).toFixed(1).replace('.',',')
+    lastURL=url
+    if(old)URL.revokeObjectURL(old)
+    completed=true
+  }catch(e){console.error(e);warn(e.message)}
+  finally{
+    job=null;time=before
+    tick(before)
+    busy(false)
+    preview(completed||wasPreviewing)
+    if(completed&&matchMedia('(max-width:640px)').matches)$('player').scrollIntoView({block:'center'})
+  }
 }
 $('cancel').onclick=()=>{if(job){job.cancelled=true;$('status').textContent='Остановка…'}}
-$('video').onclick=()=>run(true)
-$('project').onclick=()=>run(false)
+$('video').onclick=run
+$('watch').onclick=()=>preview(true)
+$('edit').onclick=()=>preview(false)
+$('movie').onerror=()=>warn('Браузер не воспроизвёл готовое видео. Попробуйте открыть MP4 в другом проигрывателе.')
 loadPixels()
-syncEngine()
 document.fonts.ready.then(draw)
-if(location.protocol==='http:')api('info').then(i=>{info=i;syncEngine()}).catch(()=>{})

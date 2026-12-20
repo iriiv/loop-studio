@@ -2,61 +2,15 @@ import {Muxer,ArrayBufferTarget} from 'mp4-muxer'
 
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms))
 const rate=44100
-export function wave(samples){
-  if(!samples)return null
-  const buffer=new ArrayBuffer(44+samples.length*2),data=new DataView(buffer)
-  const write=(offset,s)=>[...s].forEach((ch,i)=>data.setUint8(offset+i,ch.charCodeAt(0)))
-  const u32=(i,v)=>data.setUint32(i,v,true),u16=(i,v)=>data.setUint16(i,v,true)
-  write(0,'RIFF');u32(4,buffer.byteLength-8);write(8,'WAVEfmt ');u32(16,16);u16(20,1);u16(22,1)
-  u32(24,rate);u32(28,rate*2);u16(32,2);u16(34,16);write(36,'data');u32(40,buffer.byteLength-44)
-  for(let i=0;i<samples.length;i++)data.setInt16(44+2*i,Math.round(samples[i]*32767),true)
-  const bytes=new Uint8Array(buffer)
-  let raw=''
-  for(let i=0;i<bytes.length;i+=16384)raw+=String.fromCharCode(...bytes.subarray(i,i+16384))
-  return btoa(raw)
-}
-
-export function python(c,samples){
-  let script=window.blenderScript.replace('CONFIG = None','CONFIG = json.loads(\'\'\''+JSON.stringify(c)+'\'\'\')')
-  if(samples){
-    const encoded=wave(samples).match(/.{1,96}/g).join('\n')
-    script=script.replace('    s = build(config, audio_path)',`    import tempfile, base64
-    with tempfile.TemporaryDirectory() as work:
-        path = Path(work) / "sound.wav"
-        path.write_bytes(base64.b64decode(SOUND))
-        s = build(config, path)`).replace('if __name__ == "__main__":',`SOUND = """\n${encoded}\n"""\nif __name__ == "__main__":`)
-  }
-  return new Blob([script],{type:'text/x-python'})
-}
-
-export async function api(route,body){
-  const res=await fetch('/api/'+route,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{})
-  const data=await res.json()
-  if(!res.ok)throw Error(data.error||'Ошибка сервера')
-  return data
-}
-export async function blender(config,render,samples,progress,job){
-  const {id}=await api('start',{config,render,audio:wave(samples)})
-  job.id=id
-  for(;;){
-    if(job.cancelled){await api('cancel/'+id,{});return}
-    const {state,message,progress:p}=await api('status/'+id)
-    progress(p,message)
-    if(state==='done')return '/api/file/'+id+'/press.'+(render?'mp4':'blend')
-    if(state!=='running')throw Error(message)
-    await wait(600)
-  }
-}
-
 export async function encode(studio,c,samples,progress,job){
   const {width,height,fps,seconds}=c
   const frames=fps*seconds
   const vc={codec:width===1080?'avc1.42002a':'avc1.420020',width,height,framerate:fps,bitrate:Math.round(width*height*fps*.24+850000),latencyMode:'realtime',avc:{format:'avc'}}
   const ac={codec:'mp4a.40.2',numberOfChannels:1,sampleRate:rate,bitrate:128000}
   if(!window.VideoEncoder||!(await VideoEncoder.isConfigSupported(vc)).supported)
-    throw Error('Браузер не поддерживает H.264 с этими параметрами. Попробуйте Chrome, другое разрешение или рендер в Blender.')
+    throw Error('Браузер не поддерживает H.264 с этими параметрами. Попробуйте Chrome или другое разрешение.')
   if(samples&&(!window.AudioEncoder||!(await AudioEncoder.isConfigSupported(ac)).supported))
-    throw Error('Для звука в MP4 нужен кодек AAC. Откройте страницу в Chrome, выключите звук или выберите рендер в Blender.')
+    throw Error('Для звука в MP4 нужен кодек AAC. Откройте страницу в Chrome или выключите звук.')
   const mux=new Muxer({target:new ArrayBufferTarget(),video:{codec:'avc',width,height,frameRate:fps},
     audio:samples?{codec:'aac',sampleRate:rate,numberOfChannels:1}:undefined,fastStart:'in-memory',firstTimestampBehavior:'offset'})
   let failure

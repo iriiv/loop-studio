@@ -1,4 +1,3 @@
 #!/bin/zsh -f
 cd "${0:A:h}" || exit 1
-export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
-exec python3 -I server.py
+open -a 'Google Chrome' index.html 2>/dev/null || open index.html

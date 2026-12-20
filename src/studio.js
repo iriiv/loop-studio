@@ -114,7 +114,7 @@ function cubeShape(segments){
   shape.dispose()
   return g
 }
-// Render glyphs once so Blender can also use custom text without system fonts.
+// Rasterize the caption once for all frames.
 let captionCache
 export function captionCanvas(text){
   if(captionCache?.text===text && captionCache.loaded===document.fonts.status)return captionCache.canvas
@@ -183,23 +183,26 @@ export class Studio {
     const t=Math.min(1,time/period-index),end=time-c.seconds+2,orbit=smooth(end/1.14)
     const level=c.levels[index],n=level.n
     this.grid(level)
-    const open=5.95,h=Math.max(.9,3/n**.7),min=.78-.59*c.strength
-    const ram=curve(t,[[0,open],[.12,open],[.40,h],[.53,h*min],[.56,h*min],[.70,h*1.16],[.81,open]])
+    const open=5.95,h=Math.max(.9,3/n**.7),min=1-c.strength
+    const ram=curve(t,[[0,open],[.12,open],[.40,h],[.53,h*min],[.59,h*min],[.70,h*1.16],[.81,open]])
     this.head.position.y=ram+10*smooth(end/.24)
     this.head.visible=end<=.24
-    const compression=curve(t,[[0,0],[.4,0],[.53,1],[.56,1],[.70,0]])
-    const height=h*curve(t,[[0,index?.03:1],[.11,1.055],[.18,.98],[.27,1],[.40,1],[.53,min],[.56,min],[.70,1.11],[.78,.94],[.86,1.03],[.92,1]])
+    const compression=curve(t,[[0,0],[.4,0],[.53,1],[.59,1],[.70,0]])
+    const height=h*curve(t,[[0,index?.03:1],[.11,1.055],[.18,.98],[.27,1],[.40,1],[.53,min],[.59,min],[.70,1.11],[.78,.94],[.86,1.03],[.92,1]])
     const cell=5.4/n
     const width=cell*(curve(t,[[0,.87],[.11,.86],[.18,.875],[.27,.87],[.56,.87],[.7,.83],[.78,.898],[.86,.86],[.92,.87]])+
-      (.06+.058*c.strength)*compression+.114*smooth(end))
+      .13*c.strength*compression+.114*smooth(end))
     const mesh=this.gridMesh,m=this.matrix
+    // With no gap the plates touch. Never upload a singular instance scale.
+    mesh.visible=height>1e-5
     mesh.material=this.mats[c.material]
     const contact=this.head.userData.contact
     const radius=(n===1?.71:n===2?.37:.11)
+    contact.visible=height>.002
     contact.material.uniforms.r.value=radius
     contact.material.uniforms.box.value.setScalar((cell*(n-1)+width)/2-.035)
     contact.material.uniforms.alpha.value=.47+.12*compression
-    const flex=(.3+.7*c.strength)*(compression+.24*curve(t,[[0,0],[.7,0],[.78,1],[.87,0]]))
+    const flex=c.strength*(compression+.24*curve(t,[[0,0],[.7,0],[.78,1],[.87,0]]))
     const g=mesh.geometry
     if(n<=8&&g.userData.flex!==flex){
       g.userData.flex=flex
@@ -212,14 +215,17 @@ export class Studio {
       }
       p.needsUpdate=q.needsUpdate=true
     }
-    m.makeScale(width,height,width)
+    m.makeScale(width,Math.max(height,1e-5),width)
     for(let i=0;i<n*n;i++){
       m.setPosition((i%n+.5-n/2)*cell,height/2,(Math.floor(i/n)+.5-n/2)*cell)
       mesh.setMatrixAt(i,m)
     }
     mesh.instanceMatrix.needsUpdate=true
     const elev=(30+59.999*orbit)*Math.PI/180,az=(13-13*orbit)*Math.PI/180
-    const cam=this.camera,center=2.3*(1-orbit),span=8.5-1.9*orbit
+    // A brief damped vibration starts exactly with the metal impact.
+    const impact=(t-.53)*period
+    const shake=impact<0?0:.065*smooth((c.strength-.9)/.1)*Math.exp(-impact*24)*Math.sin(impact*86)
+    const cam=this.camera,center=2.3*(1-orbit)+shake,span=8.5-1.9*orbit
     cam.position.set(Math.sin(az)*30*Math.cos(elev),center+30*Math.sin(elev),Math.cos(az)*30*Math.cos(elev))
     cam.lookAt(0,center,0)
     cam.right=span/2;cam.left=-cam.right;cam.top=span*8/9;cam.bottom=-cam.top;cam.updateProjectionMatrix()
