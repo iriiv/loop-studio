@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel Press — анимация из PNG</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%236749ed' rx='8'/%3E%3Cpath fill='white' d='M13 4h6v5h7v5H6V9h7zM6 17h5v5H6zm8 0h5v5h-5zm7 0h5v5h-5zM6 24h20v3H6z'/%3E%3C/svg%3E">
+<style>/*STYLE*/</style>
+</head>
+<body>
+<header><div class="wrap row">
+<div class="brand"><svg width="37" height="37" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" fill="#6b4af4" rx="10"/><path fill="white" d="M15 5h6v5h6a2 2 0 0 1 2 2v3H7v-3a2 2 0 0 1 2-2h6zM7 25h22v2a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z"/><rect x="7" y="17" width="6" height="6" rx="1.5" fill="#ffb3cf"/><rect x="15" y="17" width="6" height="6" rx="1.5" fill="#ffda74"/><rect x="23" y="17" width="6" height="6" rx="1.5" fill="#adf1db"/></svg>Pixel Press</div>
+<div class="row links"><span id="local"><i></i>Локальный режим</span><button id="help"><i data-lucide="circle-question-mark"></i>Как пользоваться</button></div>
+</div></header>
+<main class="wrap">
+<div class="column left">
+<section id="source">
+<h2><i data-lucide="image"></i>Изображение</h2>
+<div class="file"><canvas id="thumb" width="128" height="128"></canvas><div><b id="filename">Клубника.png</b><small id="dimensions">512 × 512 px</small></div><button id="restore" hidden title="Вернуть пример" aria-label="Вернуть пример"><i data-lucide="rotate-ccw"></i></button></div>
+<input type="file" id="file" accept=".png,image/png" hidden>
+<button class="drop" id="choose"><i data-lucide="upload"></i>Загрузить PNG</button>
+<label class="row fit" hidden>Заполнить квадрат<input id="crop" type="checkbox" class="switch"></label>
+</section>
+<section>
+<h2><i data-lucide="sliders-horizontal"></i>Анимация</h2>
+<div class="field"><label>Финальная сетка</label>
+<div class="segment" id="grid" role="group" aria-label="Финальная сетка">
+<button data-v="8">8×8</button><button data-v="16">16×16</button><button data-v="32" aria-pressed="true">32×32</button><button data-v="64">64×64</button>
+</div></div>
+<div class="field"><label for="duration" class="row">Длительность<output id="seconds">14 с</output></label>
+<input id="duration" type="range" min="8" max="24" value="14"></div>
+<div class="field"><label for="strength" class="row">Сила сжатия<output id="power">75%</output></label>
+<input id="strength" type="range" min="0" max="100" step="1" value="75"></div>
+<div class="field"><label>Материал</label>
+<div id="material" role="group" aria-label="Материал">
+<button data-v="jelly" aria-pressed="true"><i></i>Желе</button>
+<button data-v="matte"><i></i>Матовый</button>
+<button data-v="metal"><i></i>Металл</button>
+</div></div>
+<div class="field"><label>Цвет фона</label>
+<div id="palette" class="row">
+<button style="--sw:#a9cbea" data-v="#a9cbea" aria-label="Голубой" aria-pressed="true"></button>
+<button style="--sw:#b4e6d3" data-v="#b4e6d3" aria-label="Мятный"></button>
+<button style="--sw:#f9bdd3" data-v="#f9bdd3" aria-label="Розовый"></button>
+<button style="--sw:#d1bdf7" data-v="#d1bdf7" aria-label="Сиреневый"></button>
+<button style="--sw:#f9d5a5" data-v="#f9d5a5" aria-label="Персиковый"></button>
+<button style="--sw:#353846" data-v="#353846" aria-label="Графит"></button>
+<label id="custom" title="Свой цвет"><i data-lucide="plus"></i><input id="color" type="color" value="#a9cbea" aria-label="Свой цвет"></label>
+</div></div>
+</section>
+</div>
+<div id="player">
+<div class="screen"><canvas id="view" width="720" height="1280" aria-label="Предпросмотр анимации"></canvas><div id="noGPU" hidden>Для 3D-просмотра включите аппаратное ускорение в браузере или откройте страницу в Chrome.</div></div>
+<div class="transport row">
+<button id="play" title="Воспроизвести (пробел)" aria-label="Воспроизвести"><i data-lucide="play"></i></button>
+<input id="seek" type="range" min="0" max="14" step="0.001" value="6.2" aria-label="Позиция видео">
+<span id="clock">0:06 <em>/ 0:14</em></span>
+<button id="expand" title="Во весь экран" aria-label="Во весь экран"><i data-lucide="maximize"></i></button>
+</div>
+</div>
+<div class="column right">
+<section id="options">
+<h2><i data-lucide="film"></i>Параметры видео</h2>
+<div class="field"><label for="resolution">Разрешение</label>
+<div class="select"><select id="resolution">
+<option value="360">360 × 640 · Черновик</option>
+<option value="540">540 × 960 · SD</option>
+<option value="720" selected>720 × 1280 · HD</option>
+<option value="1080">1080 × 1920 · Full HD</option></select><i data-lucide="chevron-down"></i></div></div>
+<div class="field"><label>Частота кадров</label>
+<div id="fps" class="segment" role="group" aria-label="Частота кадров"><button data-v="24">24 fps</button><button data-v="30" aria-pressed="true">30 fps</button><button data-v="60">60 fps</button></div></div>
+<div class="field"><label for="caption">Надпись внизу</label>
+<input id="caption" type="text" maxlength="28" placeholder="Угадай картинку" autocomplete="off"></div>
+<hr>
+<label class="row toggle"><i data-lucide="grid-2x2"></i>Размер сетки в кадре<input id="labels" type="checkbox" class="switch" checked></label>
+<label class="row toggle"><i data-lucide="volume-2"></i>Звуковые эффекты<input id="sound" type="checkbox" class="switch" checked></label>
+</section>
+<section id="export">
+<h2><i data-lucide="download"></i>Экспорт</h2>
+<div class="field"><label>Рендер</label>
+<div id="engine" class="segment" role="group" aria-label="Рендер"><button data-v="browser" aria-pressed="true"><i data-lucide="zap"></i>Браузер</button><button data-v="blender"><i data-lucide="box"></i>Blender</button></div>
+<small id="note">Быстрый экспорт как в предпросмотре.</small></div>
+<div id="actions">
+<button class="primary" id="video"><i data-lucide="clapperboard"></i>Создать MP4</button>
+<button class="outline" id="project"><i data-lucide="file-code"></i><span>Скачать скрипт .py</span></button>
+</div>
+<div id="working" hidden><div class="row"><b id="percent"></b><button id="cancel">Отменить</button></div><progress max="1" value="0"></progress><small id="status" role="status"></small></div>
+<div id="result" hidden><a download id="save">Скачать ещё раз</a></div>
+<div id="warn" role="alert" hidden></div>
+</section>
+</div>
+</main>
+<dialog id="guide"><button class="close" aria-label="Закрыть"><i data-lucide="x"></i></button>
+<h2>Как пользоваться</h2>
+<p><b>1. Загрузите PNG</b> кнопкой или перетащите файл в окно. Для узнаваемого силуэта выбирайте контрастную картинку. Прозрачные участки заполнятся светлыми кубиками.</p>
+<p><b>2. Настройте сжатие.</b> В ролике пресс начинает с одного блока. После каждого удара число блоков по стороне удваивается. В поле «Надпись внизу» можно написать свой вопрос. Оставьте его пустым, чтобы скрыть надпись. Нажмите пробел для просмотра или перемещайте ползунок под видео.</p>
+<p><b>3. Создайте MP4.</b> В режиме «Браузер» видео кодируется на этом устройстве. Рекомендуем Chrome. Во время экспорта оставьте вкладку открытой.</p>
+<p><b>Для работы в Blender</b> запустите «Запустить.command» из папки проекта. С этой страницы можно получить .blend и запустить рендер Cycles. Свет и материалы будут отличаться от предпросмотра. Рендер может занять много времени.</p>
+<p>Если открыли HTML напрямую, скачайте .py и запустите его через Scripting → Open → Run Script в пустом проекте Blender. Сохраните текущую работу заранее. Скрипт содержит цвета всех блоков и выбранные звуковые эффекты.</p>
+<p class="muted">Файлы остаются на вашем устройстве. Картинку, движение и звук обрабатывают локальные скрипты.</p>
+</dialog>
+<div id="drag" hidden>Отпустите PNG здесь</div>
+<!--LICENSES-->
+<script>/*APP*/</script>
+</body></html>
