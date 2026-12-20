@@ -1,4 +1,4 @@
-import {createIcons,createElement, CircleQuestionMark,Image, RotateCcw,Upload, SlidersHorizontal,Plus, Play, Pause, Maximize, Film, ChevronDown, Grid2x2, Volume2, Download, Clapperboard,X} from 'lucide'
+import {createIcons,createElement, CircleQuestionMark,Copy,FileText,Image, RotateCcw,Upload, SlidersHorizontal,Plus, Play, Pause, Maximize, Film, ChevronDown, Grid2x2, Volume2, Download, Clapperboard,X} from 'lucide'
 import {Studio} from './studio'
 import {strawberry,pixels} from './pixels'
 import {encode} from './export'
@@ -8,17 +8,18 @@ const $=id=>document.getElementById(id)
 const all=q=>[...document.querySelectorAll(q)]
 const selected=id=>document.querySelector('#'+id+' [aria-pressed=true]')?.dataset.v
 const elapsed=t=>'0:'+String(Math.floor(t)).padStart(2,'0')
-createIcons({icons:{CircleQuestionMark,Image,RotateCcw,Upload,SlidersHorizontal,Plus,Play,Maximize,Film,ChevronDown,Grid2x2,Volume2,Download,Clapperboard,X}})
+createIcons({icons:{CircleQuestionMark,Copy,FileText,Image,RotateCcw,Upload,SlidersHorizontal,Plus,Play,Maximize,Film,ChevronDown,Grid2x2,Volume2,Download,Clapperboard,X}})
 let studio,levels,source=strawberry(),time=6.22,poster=true,playing=false,startTime,track,ctx,job
 let raf,sampleCache={},lastURL,previousSize
 try{studio=new Studio($('view'))}catch(e){console.warn(e);$('noGPU').hidden=false}
 function config(){
   const width=+$('resolution').value
-  return {width,height:width*16/9,
+  const strokes=Math.log2(+selected('grid'))
+  return {mode:selected('mode'),pattern:selected('pattern'),width,height:width*16/9,source,crop:$('crop').checked,
     seconds:+$('duration').value, fps:+selected('fps'),
     labels:$('labels').checked,caption:$('caption').value.trim(),ending:$('ending').value.trim(),background:selected('palette')||$('color').value,
     material:selected('material'),strength:$('strength').value/100,
-    levels:levels.slice(0,1+Math.log2(+selected('grid')))}
+    strokes,levels:levels.slice(0,strokes+1)}
 }
 function warn(msg=''){$('warn').hidden=!msg;$('warn').textContent=msg}
 function progress(value,msg){
@@ -57,8 +58,9 @@ function draw(){
 }
 function sound(c){
   if(!$('sound').checked)return null
-  const key=[c.seconds,c.levels.length,c.strength].join('-')
-  if(sampleCache.key!==key)sampleCache={key,data:window.pressAudio(c.seconds,c.levels.length,44100,c.strength)}
+  const generate=c.mode==='pins'?window.pinAudio:window.pressAudio
+  const key=[c.mode,c.seconds,c.strokes,c.strength].join('-')
+  if(sampleCache.key!==key)sampleCache={key,data:generate(c.seconds,c.strokes,44100,c.strength)}
   return sampleCache.data
 }
 function pause(){
@@ -101,27 +103,87 @@ function play(){
   $('play').setAttribute('aria-label','Пауза')
   loop()
 }
+const posts={
+  press:`Can you guess the picture before the last press? 👀
+
+Which grid size gave it away? Comment the size, not the answer 🤫
+
+#PixelPress #GuessThePicture #PixelArt #OddlySatisfying #ASMR`,
+  pins:`Watch the pins pop up 👀 How many waves did it take you to see the picture?
+
+Drop your wave number below. No spoilers 🤫
+
+#PinArt #GuessThePicture #OddlySatisfying #3DAnimation #ASMR`
+}
+let copyTimer
+function copyLabel(message='Скопировать'){
+  clearTimeout(copyTimer)
+  $('copyPost').querySelector('span').textContent=message
+  if(message!=='Скопировать')copyTimer=setTimeout(()=>copyLabel(),2600)
+}
+function showPost(){
+  $('post').value=posts[selected('mode')]
+  $('copyPost').disabled=!$('post').value.trim()
+  copyLabel()
+}
+$('post').oninput=()=>{
+  posts[selected('mode')]=$('post').value
+  $('copyPost').disabled=!$('post').value.trim()
+  copyLabel()
+}
+$('copyPost').onclick=async()=>{
+  const field=$('post'),text=field.value
+  try{
+    await navigator.clipboard.writeText(text)
+  }catch{
+    if(text!==field.value)return
+    field.focus()
+    field.select()
+    try{
+      if(!document.execCommand('copy'))throw Error()
+    }catch{
+      copyLabel('Нажмите Ctrl+C или ⌘C')
+      return
+    }
+  }
+  if(text===field.value)copyLabel('Скопировано ✓')
+}
+showPost()
+
+// Each animation remembers its own slider value when comparing modes.
+const strengths={press:75,pins:75}
 function adjust(what){
   if(job)return
   warn()
+  if(what==='mode'){
+    showPost()
+    $('strength').value=strengths[selected('mode')]
+    if(!playing)poster=true
+  }
+  if(what==='strength')strengths[selected('mode')]=+$('strength').value
   if(!$('movie').hidden)preview(false)
-  const c=config(),period=(c.seconds-2)/c.levels.length
+  const c=config(),period=(c.seconds-2)/c.strokes
   summary(c)
+  const pins=c.mode==='pins'
+  $('strengthTitle').textContent=pins?'Высота рельефа':'Сила сжатия'
+  $('movement').hidden=!pins
+  const still=period*(pins?Math.min(2,c.strokes-1)+.54:Math.min(3,c.strokes-1)+.115)
   const wasPlaying=playing&&what!=='strength'
   pause()
   $('seconds').textContent=c.seconds+' с';$('power').textContent=$('strength').value+'%'
   bar($('strength'));bar($('duration'))
   if(what==='ending'||what==='caption'){
     if(what==='ending'&&time<c.seconds-2)time=c.seconds-.7
-    if(what==='caption'&&time>=c.seconds-2)time=period*(Math.min(3,c.levels.length-1)+.115)
+    if(what==='caption'&&time>=c.seconds-2)time=still
     poster=true
   }
   else if(what==='strength'){
-    const level=poster?Math.min(3,c.levels.length-1):Math.min(c.levels.length-1,Math.floor(time/period))
+    const level=poster?Math.min(pins?2:3,c.strokes-1):Math.min(c.strokes-1,Math.floor(time/period))
     time=period*(level+.55)
     poster=true
   }
-  else if(poster)time=period*(Math.min(3,c.levels.length-1)+.115)
+  else if(what==='pattern'&&!wasPlaying){poster=true;time=still}
+  else if(poster)time=still
   else if(what==='duration')time=time/+ $('seek').max*c.seconds
   $('seek').max=c.seconds
   draw()
@@ -157,6 +219,15 @@ $('restore').onclick=()=>{
   loadPixels()
 }
 $('crop').onchange=loadPixels
+window.addEventListener('paste',e=>{
+  if(!e.clipboardData||$('guide').open||job||loading)return
+  const data=e.clipboardData
+  const image=[...data.files].find(f=>f.type.startsWith('image/')||/\.(heic|heif|tiff?|png|jpe?g|gif|webp|bmp|avif|svg|ico)$/i.test(f.name))
+    ||[...data.items].find(i=>i.kind==='file'&&i.type.startsWith('image/'))?.getAsFile()
+  if(!image)return
+  e.preventDefault()
+  openFile(image)
+})
 window.ondragover=e=>{e.preventDefault();if(!job)$('drag').hidden=false}
 window.ondragleave=e=>{if(!e.relatedTarget)$('drag').hidden=true}
 window.ondrop=e=>{e.preventDefault();$('drag').hidden=true;openFile(e.dataTransfer.files[0])}
@@ -180,13 +251,13 @@ $('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('
 $('help').onclick=()=>$('guide').showModal()
 $('guide').querySelector('button').onclick=()=>$('guide').close()
 window.onkeydown=e=>{
-  if(e.code==='Space'&&!$('guide').open&&!e.target.matches('select,input[type=text],video')&&!e.repeat){
+  if(e.code==='Space'&&!$('guide').open&&!e.target.matches('select,input[type=text],textarea,video')&&!e.repeat){
     if(e.target.matches('button:focus-visible')&&e.target.id!=='play')return
     e.preventDefault();play()
   }
 }
 function busy(value){
-  for(const el of all('.left input,.left button,#options input,#options select,#fps button,#play,#seek'))el.disabled=value
+  for(const el of all('#mode button,.left input,.left button,#options input,#options select,#fps button,#play,#seek'))el.disabled=value
   $('working').hidden=!value
   $('actions').hidden=value
   $('result').hidden=value||!lastURL
@@ -209,7 +280,7 @@ async function run(){
     const old=lastURL
     $('movie').src=url
     $('save').href=url
-    $('save').download='Pixel Press - '+$('filename').textContent.replace(/\.[^.]+$/,'')+'.mp4'
+    $('save').download=(c.mode==='pins'?'Pin Art - ':'Pixel Press - ')+$('filename').textContent.replace(/\.[^.]+$/,'')+'.mp4'
     previousSize=(result.size/1048576).toFixed(1).replace('.',',')
     lastURL=url
     if(old)URL.revokeObjectURL(old)

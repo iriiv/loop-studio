@@ -10,6 +10,10 @@
 <body>
 <header><div class="wrap row">
 <div class="brand"><svg width="37" height="37" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" fill="#6b4af4" rx="10"/><path fill="white" d="M15 5h6v5h6a2 2 0 0 1 2 2v3H7v-3a2 2 0 0 1 2-2h6zM7 25h22v2a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z"/><rect x="7" y="17" width="6" height="6" rx="1.5" fill="#ffb3cf"/><rect x="15" y="17" width="6" height="6" rx="1.5" fill="#ffda74"/><rect x="23" y="17" width="6" height="6" rx="1.5" fill="#adf1db"/></svg>Pixel Press</div>
+<div class="segment" id="mode" role="group" aria-label="Вид анимации">
+<button data-v="press" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v4h6V2M3 6h18v4H3zM3 19h18v2H3zM6 13h4v3H6zM14 13h4v3h-4z"/></svg>Пресс</button>
+<button data-v="pins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M4 20v-8m5 8V4m6 16V8m5 12V6M3 12h2M8 4h2m4 4h2m3-2h2"/></svg>Пин-арт</button>
+</div>
 <div class="row links"><span id="local"><i></i>Локальный режим</span><button id="help"><i data-lucide="circle-question-mark"></i>Как пользоваться</button></div>
 </div></header>
 <main class="wrap">
@@ -19,6 +23,7 @@
 <div class="file"><canvas id="thumb" width="128" height="128"></canvas><div><b id="filename">Клубника.png</b><small id="dimensions">512 × 512 px</small></div><button id="restore" hidden title="Вернуть пример" aria-label="Вернуть пример"><i data-lucide="rotate-ccw"></i></button></div>
 <input type="file" id="file" accept="image/*,.avif,.webp,.heic,.heif,.svg,.tif,.tiff,.bmp,.ico" hidden>
 <button class="drop" id="choose"><i data-lucide="upload"></i>Выбрать файл</button>
+<small id="pasteHint">Или вставьте картинку · Ctrl+V / ⌘V</small>
 <label class="row fit" hidden>Заполнить квадрат<input id="crop" type="checkbox" class="switch"></label>
 </section>
 <section>
@@ -29,8 +34,14 @@
 </div></div>
 <div class="field"><label for="duration" class="row">Длительность<output id="seconds">14 с</output></label>
 <input id="duration" type="range" min="8" max="24" value="14"></div>
-<div class="field"><label for="strength" class="row">Сила сжатия<output id="power">75%</output></label>
+<div class="field"><label for="strength" class="row"><span id="strengthTitle">Сила сжатия</span><output id="power">75%</output></label>
 <input id="strength" type="range" min="0" max="100" step="1" value="75"></div>
+<div class="field" id="movement" hidden><label>Движение волны</label>
+<div class="segment" id="pattern" role="group" aria-label="Движение волны">
+<button data-v="wave" aria-pressed="true">Слева</button>
+<button data-v="diagonal">Диагональ</button>
+<button data-v="ripple">Из центра</button>
+</div></div>
 <div class="field"><label>Материал</label>
 <div id="material" role="group" aria-label="Материал">
 <button data-v="jelly" aria-pressed="true"><i></i>Желе</button>
@@ -72,7 +83,7 @@
 <div id="fps" class="segment" role="group" aria-label="Частота кадров"><button data-v="24">24 fps</button><button data-v="30" aria-pressed="true">30 fps</button><button data-v="60">60 fps</button></div></div>
 <details id="captions" open>
 <summary>Текст в кадре<i data-lucide="chevron-down"></i></summary>
-<div class="field"><label for="caption">Во время сжатия</label>
+<div class="field"><label for="caption">До финала</label>
 <input id="caption" type="text" maxlength="48" value="Try to guess!" placeholder="Без текста" autocomplete="off"></div>
 <div class="field"><label for="ending">Финал · последние 2 с</label>
 <input id="ending" type="text" maxlength="48" value="Did you get it?" placeholder="Без текста" autocomplete="off"></div>
@@ -95,12 +106,17 @@
 </div>
 <div id="warn" role="alert" hidden></div>
 </section>
+<section id="social">
+<h2><i data-lucide="file-text"></i>Описание для TikTok</h2>
+<textarea id="post" lang="en" spellcheck="false" aria-label="Описание ролика для TikTok"></textarea>
+<button class="drop" id="copyPost"><i data-lucide="copy"></i><span aria-live="polite">Скопировать</span></button>
+</section>
 </div>
 </main>
 <dialog id="guide"><button class="close" aria-label="Закрыть"><i data-lucide="x"></i></button>
 <h2>Как пользоваться</h2>
-<p><b>1. Выберите картинку</b> кнопкой или перетащите файл в окно. Для узнаваемого силуэта выбирайте контрастную картинку. Подходят JPG, PNG, WebP, GIF, SVG, AVIF, HEIC, TIFF и другие форматы, которые открывает браузер. Для анимаций используется первый кадр. Прозрачные области станут светлыми кубиками.</p>
-<p><b>2. Настройте сжатие.</b> В ролике пресс начинает с одного блока. После каждого удара число блоков по стороне удваивается. В меню «Текст в кадре» задайте вопрос и финальную фразу. Пустое поле отключает соответствующую надпись. При силе 100% плиты полностью смыкаются с металлическим ударом. Нажмите пробел для просмотра или перемещайте ползунок под видео.</p>
+<p><b>1. Выберите картинку</b> кнопкой, перетащите файл в окно или вставьте картинку из буфера обмена (Ctrl+V или ⌘V). Для узнаваемого силуэта выбирайте контрастную картинку. Подходят JPG, PNG, WebP, GIF, SVG, AVIF, HEIC, TIFF и другие форматы, которые открывает браузер. Для анимаций используется первый кадр. Прозрачные области станут светлыми кубиками.</p>
+<p><b>2. Выберите анимацию.</b> «Пресс» удваивает сетку в момент сжатия. В режиме «Пин-арт» цветные штифты поднимаются волной. Настройте её направление и высоту рельефа. Тёмные и насыщенные цвета поднимаются выше светлых. В меню «Текст в кадре» задайте вопрос и финальную фразу. Пустое поле отключает соответствующую надпись. При силе 100% плиты полностью смыкаются с металлическим ударом. Нажмите пробел для просмотра или перемещайте ползунок под видео.</p>
 <p><b>3. Сгенерируйте MP4.</b> После обработки в центре откроется готовый ролик. Нажмите ▶ для просмотра. Кнопка «Скачать MP4» сохранит его на устройстве. Во время экспериментов предыдущий ролик доступен до следующей успешной генерации или перезагрузки страницы.</p>
 <p class="muted">Файлы остаются на вашем устройстве. Картинку, движение и звук обрабатывают локальные скрипты.</p>
 </dialog>

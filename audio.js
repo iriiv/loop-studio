@@ -1,13 +1,12 @@
 // Pixel Press • mono PCM for both Web Audio and the video encoder.
 // The same timing and seed produce the same take on every playback.
-(typeof window === 'undefined' ? globalThis : window).pressAudio =
-function pressAudio(seconds, count, sampleRate = 44100, strength = .75) {
+;(function (host) {
+const {sin, exp, min, max} = Math;
+const tau = 2 * Math.PI;
+
+function soundStage(seconds, count, sampleRate) {
   const out = new Float32Array(Math.round(seconds * sampleRate));
   const cycle = (seconds - 2) / count;
-  const tau = 2 * Math.PI;
-  const {sin, exp, min, max} = Math;
-  const pressure = min(1, max(0, (strength - .9) * 10));
-  const steel = pressure * pressure * (3 - 2 * pressure);
   let seed = 0x54fda359;
   function random() {
     seed ^= seed << 13;
@@ -37,6 +36,25 @@ function pressAudio(seconds, count, sampleRate = 44100, strength = .75) {
       return a - b;
     };
   }
+
+  // Short room reflections, soft limiting, and a clean tail for looping.
+  function finish() {
+    const d1 = Math.round(0.019 * sampleRate);
+    const d2 = Math.round(0.037 * sampleRate);
+    const d3 = Math.round(0.061 * sampleRate);
+    for (let i = 0; i < out.length; i++) {
+      if (i >= d3) out[i] += 0.10 * out[i - d1] - 0.09 * out[i - d2] + 0.06 * out[i - d3];
+      out[i] = 0.78 * Math.tanh(1.47 * out[i]) * min(1, (out.length - 1 - i) / (0.04 * sampleRate));
+    }
+    return out;
+  }
+  return {cycle, random, mix, noiseBand, finish};
+}
+
+host.pressAudio = function pressAudio(seconds, count, sampleRate = 44100, strength = .75) {
+  const {cycle, random, mix, noiseBand, finish} = soundStage(seconds, count, sampleRate);
+  const pressure = min(1, max(0, (strength - .9) * 10));
+  const steel = pressure * pressure * (3 - 2 * pressure);
 
   function piston(at, duration, up) {
     const air = noiseBand(530, up ? 2700 : 2100);
@@ -130,13 +148,64 @@ function pressAudio(seconds, count, sampleRate = 44100, strength = .75) {
     });
   });
 
-  // Short room reflections, soft limiting, and a clean tail for looping.
-  const d1 = Math.round(0.019 * sampleRate);
-  const d2 = Math.round(0.037 * sampleRate);
-  const d3 = Math.round(0.061 * sampleRate);
-  for (let i = 0; i < out.length; i++) {
-    if (i >= d3) out[i] += 0.10 * out[i - d1] - 0.09 * out[i - d2] + 0.06 * out[i - d3];
-    out[i] = 0.78 * Math.tanh(1.47 * out[i]) * min(1, (out.length - 1 - i) / (0.04 * sampleRate));
-  }
-  return out;
+  return finish();
 };
+
+host.pinAudio = function pinAudio(seconds, count, sampleRate = 44100, strength = .75) {
+  const {cycle, random, mix, noiseBand, finish} = soundStage(seconds, count, sampleRate);
+  const lift = .74 + .26 * strength;
+
+  // A wooden tap on release, followed by the pin's higher metallic stop.
+  function pin(at, hz, gain, sheen) {
+    const tick = noiseBand(660, 3650);
+    mix(at, .135, (t, u) => {
+      const p = tau * hz * t;
+      const body = sin(p + .48 * (1 - exp(-200 * t))) * exp(-49 * t);
+      const ring = sin(2.51 * p) * exp(-35 * t) + .37 * sin(3.91 * p) * exp(-64 * t);
+      return gain * (1 - exp(-1350 * t)) * (1 - u * u) *
+        (body + sheen * ring + .88 * tick() * exp(-250 * t));
+    });
+  }
+
+  function slide(at, duration, gain) {
+    const track = noiseBand(110, 570);
+    const felt = noiseBand(470, 1900);
+    mix(at, duration, (t, u) =>
+      gain * sin(Math.PI * u) * (track() + .3 * felt() + .09 * sin(tau * (91 + 18 * u) * t)));
+  }
+
+  for (let level = 0; level < count; level++) {
+    const at = u => (level + u) * cycle;
+    const fine = level / max(1, count - 1);
+    // Group very dense rows into audible clusters, with a rising pitch
+    // tracing the sweep even on a mono phone speaker.
+    const taps = max(3, Math.round(cycle * (5 + 13 * fine)));
+    const gain = lift * .36 / Math.sqrt(1 + 1.75 * fine);
+    slide(at(.04), cycle * .76, .25 * lift);
+    for (let i = 0; i < taps; i++) {
+      const x = i / (taps - 1);
+      const jitter = (random() - .5) * .44 / taps;
+      const onset = .05 + .57 * min(1, max(0, x + jitter));
+      const hz = (235 + 142 * fine) * (1 + .9 * x) * (.96 + .08 * random());
+      const volume = gain * (.76 + .24 * random());
+      pin(at(onset), hz, volume, .13 + .14 * fine);
+      pin(at(onset + .16 + .014 * random()), hz * 1.42, .44 * volume, .37);
+    }
+    pin(at(.815), 171, .24 * lift, .11);
+    if (level + 1 < count) {
+      slide(at(.87), .13 * cycle, .32);
+      pin(at(.945), 133, .17, .13);
+    }
+  }
+
+  // Let the last note ring through the light sweep and image reveal.
+  [392, 493.88, 587.33, 783.99, 987.77, 1174.66].forEach((hz, i) => {
+    mix(seconds - 2 + i * .15, 1.24, (t, u) => {
+      const p = tau * hz * t;
+      const tone = sin(p) + .33 * sin(1.004 * p) + .2 * sin(2.68 * p) * exp(-11 * t);
+      return .098 * (1 - .085 * i) * (1 - exp(-132 * t)) * exp(-3.65 * t) * (1 - u) * tone;
+    });
+  });
+  return finish();
+};
+})(typeof window === 'undefined' ? globalThis : window);

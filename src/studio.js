@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {PinBoard} from './pins'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
@@ -131,6 +132,44 @@ export function captionCanvas(text){
   captionCache={text,canvas,loaded:document.fonts.status}
   return canvas
 }
+// The diagonal light edge uncovers the original image, not the sampled grid.
+function revealImage(ctx,source,crop,side,progress){
+  ctx.save()
+  ctx.translate(ctx.canvas.width/2,ctx.canvas.height/2)
+  ctx.scale(side,side)
+  ctx.beginPath()
+  ctx.rect(-.5,-.5,1,1)
+  ctx.clip()
+  const edge=-.85+1.7*progress
+  ctx.save()
+  ctx.beginPath()
+  ctx.moveTo(-2,-.5)
+  ctx.lineTo(edge+.15,-.5)
+  ctx.lineTo(edge-.15,.5)
+  ctx.lineTo(-2,.5)
+  ctx.closePath()
+  ctx.clip()
+  ctx.fillStyle='#fffbf2'
+  ctx.fillRect(-.5,-.5,1,1)
+  const fit=1/(crop?Math.min:Math.max)(source.width,source.height)
+  const w=source.width*fit,h=source.height*fit
+  ctx.imageSmoothingEnabled=true
+  ctx.imageSmoothingQuality='high'
+  ctx.drawImage(source,-w/2,-h/2,w,h)
+  ctx.restore()
+  if(progress<1){
+    const glow=ctx.createLinearGradient(edge-.15,-.045,edge+.15,.045)
+    glow.addColorStop(0,'#ffffff00')
+    glow.addColorStop(.4,'#fff6d961')
+    glow.addColorStop(.5,'#fffffff5')
+    glow.addColorStop(.6,'#e5faff73')
+    glow.addColorStop(1,'#ffffff00')
+    ctx.fillStyle=glow
+    ctx.fillRect(-.5,-.5,1,1)
+  }
+  ctx.restore()
+}
+
 export class Studio {
   constructor(canvas){
     this.canvas=canvas
@@ -150,7 +189,9 @@ export class Studio {
     lamp(-6,9,6,1.40,0xfff4e5)
     lamp(7,4,5,.47,0xd4e6ff)
     lamp(4,6,-6,.38,0xffffff)
-    this.head=machine(scene)
+    this.press=new T.Group()
+    scene.add(this.press)
+    this.head=machine(this.press)
     this.camera=new T.OrthographicCamera(-1,1,1,-1,.1,100)
     this.shapes=[cubeShape(1),cubeShape(2),cubeShape(4),cubeShape(7)]
     this.mats={
@@ -168,21 +209,19 @@ export class Studio {
   grid(level){
     if(level===this.level)return
     if(this.gridMesh){
-      this.scene.remove(this.gridMesh);this.gridMesh.dispose()
+      this.press.remove(this.gridMesh);this.gridMesh.dispose()
     }
     const {n,colors}=this.level=level
     const mesh=this.gridMesh=new T.InstancedMesh(this.shapes[n<=4?3:n<=8?2:n<=16?1:0],this.mats.jelly,n*n)
     mesh.frustumCulled=false
     const color=new T.Color()
     colors.forEach((v,i)=>mesh.setColorAt(i,color.set(v)))
-    this.scene.add(mesh)
+    this.press.add(mesh)
   }
-  draw(c,time){
-    const period=(c.seconds-2)/c.levels.length
-    const index=Math.min(c.levels.length-1,Math.floor(time/period+1e-8))
-    const t=Math.min(1,time/period-index),end=time-c.seconds+2,orbit=smooth(end/1.14)
+  drawPress(c,index,t,end,orbit){
+    const period=(c.seconds-2)/c.strokes
     // Split under the closed plate. The next stroke starts with this same grid.
-    const level=c.levels[Math.min(index+(t>=.53?1:0),c.levels.length-1)],n=level.n
+    const level=c.levels[index+(t>=.53?1:0)],n=level.n
     this.grid(level)
     const rest=size=>Math.max(.9,3/size**.7)
     const open=5.95,h=rest(c.levels[index].n),after=rest(n)
@@ -194,7 +233,7 @@ export class Studio {
     const height=curve(t,[[0,h],[.40,h],[.53,closed],[.59,closed],[.70,after*1.11],[.78,after*.94],[.86,after*1.03],[.92,after]])
     const cell=5.4/n
     const width=cell*(curve(t,[[0,.87],[.59,.87],[.7,.83],[.78,.898],[.86,.86],[.92,.87]])+
-      .13*c.strength*compression+.114*smooth(end))
+      .13*c.strength*compression+.114*orbit)
     const mesh=this.gridMesh,m=this.matrix
     // With no gap the plates touch. Never upload a singular instance scale.
     mesh.visible=height>1e-5
@@ -224,11 +263,26 @@ export class Studio {
       mesh.setMatrixAt(i,m)
     }
     mesh.instanceMatrix.needsUpdate=true
-    const elev=(30+59.999*orbit)*Math.PI/180,az=(13-13*orbit)*Math.PI/180
-    // A brief damped vibration starts exactly with the metal impact.
     const impact=(t-.53)*period
     const shake=impact<0?0:.065*smooth((c.strength-.9)/.1)*Math.exp(-impact*24)*Math.sin(impact*86)
-    const cam=this.camera,center=2.3*(1-orbit)+shake,span=8.5-1.9*orbit
+    return {n,elev:30+59.999*orbit,az:13*(1-orbit),center:2.3*(1-orbit)+shake,span:8.5-1.9*orbit}
+  }
+  draw(c,time){
+    const period=(c.seconds-2)/c.strokes
+    const index=Math.min(c.strokes-1,Math.floor(time/period+1e-8))
+    const t=Math.min(1,time/period-index),end=time-c.seconds+2,orbit=smooth(end/.72)
+    const reveal=smooth((end-.72)/.5)
+    const pins=c.mode==='pins'
+    if(pins&&!this.board){
+      this.board=new PinBoard(contact)
+      this.scene.add(this.board.root)
+    }
+    this.press.visible=!pins
+    if(this.board)this.board.root.visible=pins
+    const shot=pins?this.board.draw(c,index,t,orbit,this.mats[c.material]):this.drawPress(c,index,t,end,orbit)
+    const {n,center,span}=shot
+    const elev=shot.elev*Math.PI/180,az=shot.az*Math.PI/180
+    const cam=this.camera
     cam.position.set(Math.sin(az)*30*Math.cos(elev),center+30*Math.sin(elev),Math.cos(az)*30*Math.cos(elev))
     cam.lookAt(0,center,0)
     cam.right=span/2;cam.left=-cam.right;cam.top=span*8/9;cam.bottom=-cam.top;cam.updateProjectionMatrix()
@@ -243,18 +297,22 @@ export class Studio {
     gradient.addColorStop(0,'#1d326432');gradient.addColorStop(.54,'#ffffff00');gradient.addColorStop(1,'#ffffff38')
     ctx.fillStyle=gradient;ctx.fillRect(0,0,w,H)
     ctx.drawImage(this.renderer.domElement,0,0)
+    if(reveal>0)revealImage(ctx,c.source,c.crop,Math.ceil(w*5.4/span)+2,reveal)
     const text=end>=0?c.ending:c.caption
     if(text){
       ctx.fillStyle='#202229';ctx.beginPath()
       ctx.roundRect(.16*w,.87*H-.051*w,.68*w,.102*w,.034*w);ctx.fill()
       ctx.drawImage(captionCanvas(text),.20*w,.87*H-.035*w,.60*w,.07*w)
     }
-    if(c.labels){
+    if(c.labels&&reveal<1){
+      ctx.save()
+      ctx.globalAlpha=1-reveal
       ctx.fillStyle='#202229';ctx.beginPath()
       ctx.roundRect(.34*w,.11*H-.051*w,.32*w,.102*w,.034*w);ctx.fill()
       ctx.fillStyle='#fff';ctx.font='800 '+w*.055+'px "Manrope Variable", sans-serif'
       ctx.textAlign='center';ctx.textBaseline='middle'
       ctx.fillText(n+' × '+n,w/2,H*.11)
+      ctx.restore()
     }
   }
 }
