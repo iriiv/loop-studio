@@ -106,8 +106,8 @@ dialog::backdrop{background:#15172c66;backdrop-filter:blur(4px)}
 @media(max-width:920px){main.wrap{max-width:740px;grid-template-columns:1fr 1.15fr;align-items:start}#player{grid-column:2;grid-row:1/3;position:sticky;top:16px}.right{grid-column:1}.column{gap:16px}}
 @media(max-width:640px){header .wrap{height:60px}.brand{font-size:20px;gap:8px}.brand svg{width:31px;height:31px}#local{display:none}#help{border:0;padding:0;font-size:12px}main.wrap{display:flex;flex-direction:column;align-items:stretch;max-width:410px;padding:15px 0 28px}.left{display:contents}#source{order:-2;display:grid;grid-template-columns:1fr 132px;gap:10px;align-items:center;padding:14px}#source h2{display:none}.drop{margin:0;font-size:12px}.file{gap:8px;min-width:0}#thumb{width:40px;height:40px}.file b{font-size:12px}.fit{grid-column:1/3;margin:0}#player{order:-1;position:static;width:min(100%,max(265px,33svh));margin:auto}.transport{gap:9px;padding-top:12px}.screen{border-radius:16px}#player:fullscreen{width:100%}}
 
-#caption{display:block;width:100%;margin-top:8px;padding:0 12px;border:1px solid #dee1eb;border-radius:10px;height:40px;font-size:13px;font-weight:600;cursor:text}
-#caption::placeholder{color:#85899d}
+#captions input{display:block;width:100%;margin-top:8px;padding:0 12px;border:1px solid #dee1eb;border-radius:10px;height:40px;font-size:13px;font-weight:600;cursor:text}
+#captions input::placeholder{color:#85899d}
 #options hr{margin:17px 0}
 #options .field+.field{margin-top:16px}
 #options h2,#export h2{margin-bottom:16px}
@@ -128,3 +128,11 @@ dialog::backdrop{background:#15172c66;backdrop-filter:blur(4px)}
 #player:fullscreen #ready{width:min(90%,420px)}
 #player:fullscreen #edit{color:white}
 @media(max-width:640px){#ready{font-size:12px}}
+
+#captions{border-top:1px solid var(--stroke);margin-top:17px;padding-top:15px}
+#captions summary{display:flex;align-items:center;justify-content:space-between;cursor:pointer;font-size:14px;font-weight:780;list-style:none}
+#captions summary::-webkit-details-marker{display:none}
+#captions[open] summary svg{transform:rotate(180deg)}
+#options #captions .field{margin-top:10px}
+#captions .field>label{font-size:12px;color:var(--muted)}
+#captions input{margin-top:5px;height:36px}

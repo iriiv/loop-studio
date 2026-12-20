@@ -16,7 +16,7 @@ function config(){
   const width=+$('resolution').value
   return {width,height:width*16/9,
     seconds:+$('duration').value, fps:+selected('fps'),
-    labels:$('labels').checked,caption:$('caption').value.trim(),background:selected('palette')||$('color').value,
+    labels:$('labels').checked,caption:$('caption').value.trim(),ending:$('ending').value.trim(),background:selected('palette')||$('color').value,
     material:selected('material'),strength:$('strength').value/100,
     levels:levels.slice(0,1+Math.log2(+selected('grid')))}
 }
@@ -111,7 +111,12 @@ function adjust(what){
   pause()
   $('seconds').textContent=c.seconds+' с';$('power').textContent=$('strength').value+'%'
   bar($('strength'));bar($('duration'))
-  if(what==='strength'){
+  if(what==='ending'||what==='caption'){
+    if(what==='ending'&&time<c.seconds-2)time=c.seconds-.7
+    if(what==='caption'&&time>=c.seconds-2)time=period*(Math.min(3,c.levels.length-1)+.115)
+    poster=true
+  }
+  else if(what==='strength'){
     const level=poster?Math.min(3,c.levels.length-1):Math.min(c.levels.length-1,Math.floor(time/period))
     time=period*(level+.55)
     poster=true
@@ -120,7 +125,7 @@ function adjust(what){
   else if(what==='duration')time=time/+ $('seek').max*c.seconds
   $('seek').max=c.seconds
   draw()
-  if(wasPlaying)play()
+  if(wasPlaying&&what!=='caption'&&what!=='ending')play()
 }
 function loadPixels(){
   const data=pixels(source,$('crop').checked)
@@ -168,7 +173,7 @@ $('color').oninput=()=>{
   $('custom').style.setProperty('--sw',$('color').value)
   adjust('color')
 }
-for(const id of ['duration','strength','labels','sound','resolution','caption'])$(id).oninput=()=>adjust(id)
+for(const id of ['duration','strength','labels','sound','resolution','caption','ending'])$(id).oninput=()=>adjust(id)
 $('play').onclick=$('view').onclick=play
 $('seek').oninput=()=>{pause();poster=false;time=+$('seek').value;draw()}
 $('expand').onclick=()=>document.fullscreenElement?document.exitFullscreen():$('player').requestFullscreen()

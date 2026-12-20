@@ -181,16 +181,19 @@ export class Studio {
     const period=(c.seconds-2)/c.levels.length
     const index=Math.min(c.levels.length-1,Math.floor(time/period+1e-8))
     const t=Math.min(1,time/period-index),end=time-c.seconds+2,orbit=smooth(end/1.14)
-    const level=c.levels[index],n=level.n
+    // Split under the closed plate. The next stroke starts with this same grid.
+    const level=c.levels[Math.min(index+(t>=.53?1:0),c.levels.length-1)],n=level.n
     this.grid(level)
-    const open=5.95,h=Math.max(.9,3/n**.7),min=1-c.strength
-    const ram=curve(t,[[0,open],[.12,open],[.40,h],[.53,h*min],[.59,h*min],[.70,h*1.16],[.81,open]])
+    const rest=size=>Math.max(.9,3/size**.7)
+    const open=5.95,h=rest(c.levels[index].n),after=rest(n)
+    const closed=h*(1-c.strength)
+    const ram=curve(t,[[0,open],[.12,open],[.40,h],[.53,closed],[.59,closed],[.70,Math.max(closed,after*1.16)],[.81,open]])
     this.head.position.y=ram+10*smooth(end/.24)
     this.head.visible=end<=.24
     const compression=curve(t,[[0,0],[.4,0],[.53,1],[.59,1],[.70,0]])
-    const height=h*curve(t,[[0,index?.03:1],[.11,1.055],[.18,.98],[.27,1],[.40,1],[.53,min],[.59,min],[.70,1.11],[.78,.94],[.86,1.03],[.92,1]])
+    const height=curve(t,[[0,h],[.40,h],[.53,closed],[.59,closed],[.70,after*1.11],[.78,after*.94],[.86,after*1.03],[.92,after]])
     const cell=5.4/n
-    const width=cell*(curve(t,[[0,.87],[.11,.86],[.18,.875],[.27,.87],[.56,.87],[.7,.83],[.78,.898],[.86,.86],[.92,.87]])+
+    const width=cell*(curve(t,[[0,.87],[.59,.87],[.7,.83],[.78,.898],[.86,.86],[.92,.87]])+
       .13*c.strength*compression+.114*smooth(end))
     const mesh=this.gridMesh,m=this.matrix
     // With no gap the plates touch. Never upload a singular instance scale.
@@ -240,10 +243,11 @@ export class Studio {
     gradient.addColorStop(0,'#1d326432');gradient.addColorStop(.54,'#ffffff00');gradient.addColorStop(1,'#ffffff38')
     ctx.fillStyle=gradient;ctx.fillRect(0,0,w,H)
     ctx.drawImage(this.renderer.domElement,0,0)
-    if(c.caption){
+    const text=end>=0?c.ending:c.caption
+    if(text){
       ctx.fillStyle='#202229';ctx.beginPath()
       ctx.roundRect(.16*w,.87*H-.051*w,.68*w,.102*w,.034*w);ctx.fill()
-      ctx.drawImage(captionCanvas(c.caption),.20*w,.87*H-.035*w,.60*w,.07*w)
+      ctx.drawImage(captionCanvas(text),.20*w,.87*H-.035*w,.60*w,.07*w)
     }
     if(c.labels){
       ctx.fillStyle='#202229';ctx.beginPath()
