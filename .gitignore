@@ -5,3 +5,4 @@ __pycache__/
 *.zip
 *.blend*
 *.mp4
+!examples/Шарики.mp4

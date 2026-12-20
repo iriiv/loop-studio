@@ -1,9 +1,12 @@
 import * as T from 'three'
 import {PinBoard} from './pins'
+import {Marbles} from './marbles'
+import {SandCutter} from './sand'
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js'
 import {mergeVertices} from 'three/addons/utils/BufferGeometryUtils.js'
 
+const generators={pins:PinBoard,marbles:Marbles}
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
 function curve(t,keys){
   for(let i=1;i<keys.length;i++){
@@ -189,6 +192,7 @@ export class Studio {
     lamp(-6,9,6,1.40,0xfff4e5)
     lamp(7,4,5,.47,0xd4e6ff)
     lamp(4,6,-6,.38,0xffffff)
+    this.animations={}
     this.press=new T.Group()
     scene.add(this.press)
     this.head=machine(this.press)
@@ -268,18 +272,30 @@ export class Studio {
     return {n,elev:30+59.999*orbit,az:13*(1-orbit),center:2.3*(1-orbit)+shake,span:8.5-1.9*orbit}
   }
   draw(c,time){
+    if(c.mode==='sand'){
+      this.cutter??=new SandCutter(this.scene.environment,contact)
+      this.cutter.draw(c,time,this.renderer,this.ctx)
+      return
+    }
     const period=(c.seconds-2)/c.strokes
     const index=Math.min(c.strokes-1,Math.floor(time/period+1e-8))
     const t=Math.min(1,time/period-index),end=time-c.seconds+2,orbit=smooth(end/.72)
     const reveal=smooth((end-.72)/.5)
-    const pins=c.mode==='pins'
-    if(pins&&!this.board){
-      this.board=new PinBoard(contact)
-      this.scene.add(this.board.root)
+    this.press.visible=c.mode==='press'
+    for(const animation of Object.values(this.animations))animation.root.visible=false
+    let shot
+    if(this.press.visible){
+      shot=this.drawPress(c,index,t,end,orbit)
+    }else{
+      if(!this.animations[c.mode]){
+        const Generator=generators[c.mode]
+        this.animations[c.mode]=new Generator(contact)
+        this.scene.add(this.animations[c.mode].root)
+      }
+      const animation=this.animations[c.mode]
+      animation.root.visible=true
+      shot=animation.draw(c,index,t,orbit,this.mats[c.material])
     }
-    this.press.visible=!pins
-    if(this.board)this.board.root.visible=pins
-    const shot=pins?this.board.draw(c,index,t,orbit,this.mats[c.material]):this.drawPress(c,index,t,end,orbit)
     const {n,center,span}=shot
     const elev=shot.elev*Math.PI/180,az=shot.az*Math.PI/180
     const cam=this.camera

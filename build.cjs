@@ -8,6 +8,6 @@ const script=esbuild.buildSync({entryPoints:['src/app.js'],bundle:true,write:fal
 const licenses=['utif','pako','libheif-js','libheif-js/libheif-wasm','three','lucide','mp4-muxer','@fontsource-variable/manrope'].map(m=>m+'\n'+read('node_modules/'+m+'/LICENSE')).join('\n\n')
 const html=read('src/layout.html')
 .replace('<!--WORKER-->',()=>'<script type="text/plain" id="image-codecs">'+worker.replace(/<\/script/gi,'<\\/script')+'</script>').replace('/*STYLE*/',()=>font+read('src/style.css'))
-.replace('/*APP*/',()=>(read('audio.js')+'\n;'+script).replace(/<\/script/gi,'<\\/script'))
+.replace('/*APP*/',()=>script.replace(/<\/script/gi,'<\\/script'))
 .replace('<!--LICENSES-->',()=>'<script type="text/plain" id="licenses">'+licenses+'</script>')
 fs.writeFileSync('index.html',html)

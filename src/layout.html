@@ -3,16 +3,19 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pixel Press — анимация из картинки</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%236749ed' rx='8'/%3E%3Cpath fill='white' d='M13 4h6v5h7v5H6V9h7zM6 17h5v5H6zm8 0h5v5h-5zm7 0h5v5h-5zM6 24h20v3H6z'/%3E%3C/svg%3E">
+<title>Loop Studio — генератор залипательных видео</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%20fill%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%236745ed%22%20rx%3D%2210%22%2F%3E%3Cpath%20d%3D%22M18%2018C15%2014%2013.5%2012%2011%2012a6%206%200%200%200%200%2012c5%200%208.5-12%2014-12a6%206%200%200%201%200%2012c-2.5%200-4-2-7-6Z%22%20stroke%3D%22white%22%20stroke-width%3D%223.3%22%2F%3E%3Ccircle%20cx%3D%2225%22%20cy%3D%2212%22%20r%3D%223.4%22%20fill%3D%22%23ffda74%22%2F%3E%3C%2Fsvg%3E">
 <style>/*STYLE*/</style>
 </head>
 <body>
 <header><div class="wrap row">
-<div class="brand"><svg width="37" height="37" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" fill="#6b4af4" rx="10"/><path fill="white" d="M15 5h6v5h6a2 2 0 0 1 2 2v3H7v-3a2 2 0 0 1 2-2h6zM7 25h22v2a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1z"/><rect x="7" y="17" width="6" height="6" rx="1.5" fill="#ffb3cf"/><rect x="15" y="17" width="6" height="6" rx="1.5" fill="#ffda74"/><rect x="23" y="17" width="6" height="6" rx="1.5" fill="#adf1db"/></svg>Pixel Press</div>
+<div class="brand"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" fill="#6745ed" rx="10"/><path d="M18 18C15 14 13.5 12 11 12a6 6 0 0 0 0 12c5 0 8.5-12 14-12a6 6 0 0 1 0 12c-2.5 0-4-2-7-6Z" stroke="white" stroke-width="3.3"/><circle cx="25" cy="12" r="3.4" fill="#ffda74"/></svg>Loop Studio</div>
 <div class="segment" id="mode" role="group" aria-label="Вид анимации">
 <button data-v="press" aria-pressed="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linejoin="round" aria-hidden="true"><path d="M9 2v4h6V2M3 6h18v4H3zM3 19h18v2H3zM6 13h4v3H6zM14 13h4v3h-4z"/></svg>Пресс</button>
 <button data-v="pins"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M4 20v-8m5 8V4m6 16V8m5 12V6M3 12h2M8 4h2m4 4h2m3-2h2"/></svg>Пин-арт</button>
+<button data-v="marbles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="6.5" r="4"/><circle cx="6.5" cy="16.5" r="4"/><circle cx="17.5" cy="16.5" r="4"/></svg>Шарики</button>
+<button data-v="orbits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6-8.5M7 12a5 5 0 1 0 5-5"/><circle cx="19" cy="5" r="2" fill="currentColor" stroke="none"/></svg>Орбиты</button>
+<button data-v="sand" title="Кинетический песок"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Песок</button>
 </div>
 <div class="row links"><span id="local"><i></i>Локальный режим</span><button id="help"><i data-lucide="circle-question-mark"></i>Как пользоваться</button></div>
 </div></header>
@@ -26,11 +29,36 @@
 <small id="pasteHint">Или вставьте картинку · Ctrl+V / ⌘V</small>
 <label class="row fit" hidden>Заполнить квадрат<input id="crop" type="checkbox" class="switch"></label>
 </section>
+<section id="orbitSource" hidden>
+<h2><i data-lucide="orbit"></i>Стиль орбит</h2>
+<div id="orbitTheme" role="group" aria-label="Стиль орбит">
+<button data-v="neon" aria-pressed="true"><i></i>Неон</button>
+<button data-v="sunset"><i></i>Закат</button>
+<button data-v="lagoon"><i></i>Лагуна</button>
+</div>
+<button class="drop" id="shuffle"><i data-lucide="shuffle"></i>Новая траектория</button>
+</section>
+<section id="sandSource" hidden>
+<h2><i data-lucide="layers"></i>Кинетический песок</h2>
+<div id="sandTheme" role="group" aria-label="Цвета песка">
+<button data-v="sorbet" aria-pressed="true"><i></i>Сорбет</button>
+<button data-v="berry"><i></i>Ягоды</button>
+<button data-v="coast"><i></i>Лагуна</button>
+</div>
+</section>
 <section>
 <h2><i data-lucide="sliders-horizontal"></i>Анимация</h2>
-<div class="field"><label>Финальная сетка</label>
+<div class="field" id="gridField"><label>Финальная сетка</label>
 <div class="segment" id="grid" role="group" aria-label="Финальная сетка">
 <button data-v="8">8×8</button><button data-v="16">16×16</button><button data-v="32" aria-pressed="true">32×32</button><button data-v="64">64×64</button>
+</div></div>
+<div class="field" id="ringField" hidden><label>Количество колец</label>
+<div class="segment" id="rings" role="group" aria-label="Количество колец">
+<button data-v="4">4</button><button data-v="6">6</button><button data-v="8" aria-pressed="true">8</button><button data-v="12">12</button>
+</div></div>
+<div class="field" id="sliceField" hidden><label>Количество срезов</label>
+<div class="segment" id="slices" role="group" aria-label="Количество срезов">
+<button data-v="4">4</button><button data-v="6" aria-pressed="true">6</button><button data-v="8">8</button><button data-v="10">10</button>
 </div></div>
 <div class="field"><label for="duration" class="row">Длительность<output id="seconds">14 с</output></label>
 <input id="duration" type="range" min="8" max="24" value="14"></div>
@@ -42,13 +70,31 @@
 <button data-v="diagonal">Диагональ</button>
 <button data-v="ripple">Из центра</button>
 </div></div>
-<div class="field"><label>Материал</label>
+<div class="field" id="marbleMovement" hidden><label>Порядок деления</label>
+<div class="segment" id="marblePattern" role="group" aria-label="Порядок деления">
+<button data-v="wave" aria-pressed="true">Слева</button>
+<button data-v="ripple">Из центра</button>
+<button data-v="spiral">Спираль</button>
+</div></div>
+<div class="field" id="orbitMovement" hidden><label>Вращение колец</label>
+<div class="segment" id="orbitDirection" role="group" aria-label="Вращение колец">
+<button data-v="alternate" aria-pressed="true">Встречное</button>
+<button data-v="clockwise">Вправо</button>
+<button data-v="counter">Влево</button>
+</div></div>
+<div class="field" id="bladeField" hidden><label>Форма лезвия</label>
+<div class="segment" id="blade" role="group" aria-label="Форма лезвия">
+<button data-v="flat"><svg viewBox="0 0 44 14"><path d="M2 7h40"/></svg>Ровное</button>
+<button data-v="wave" aria-pressed="true"><svg viewBox="0 0 44 14"><path d="M2 7q5-10 10 0t10 0 10 0 10 0"/></svg>Волна</button>
+<button data-v="teeth"><svg viewBox="0 0 44 14"><path d="m2 11 5-8 5 8 5-8 5 8 5-8 5 8 5-8 5 8"/></svg>Зубцы</button>
+</div></div>
+<div class="field" id="materialField"><label>Материал</label>
 <div id="material" role="group" aria-label="Материал">
 <button data-v="jelly" aria-pressed="true"><i></i>Желе</button>
 <button data-v="matte"><i></i>Матовый</button>
 <button data-v="metal"><i></i>Металл</button>
 </div></div>
-<div class="field"><label>Цвет фона</label>
+<div class="field" id="paletteField"><label>Цвет фона</label>
 <div id="palette" class="row">
 <button style="--sw:#a9cbea" data-v="#a9cbea" aria-label="Голубой" aria-pressed="true"></button>
 <button style="--sw:#b4e6d3" data-v="#b4e6d3" aria-label="Мятный"></button>
@@ -89,7 +135,7 @@
 <input id="ending" type="text" maxlength="48" value="Did you get it?" placeholder="Без текста" autocomplete="off"></div>
 </details>
 <hr>
-<label class="row toggle"><i data-lucide="grid-2x2"></i>Размер сетки в кадре<input id="labels" type="checkbox" class="switch" checked></label>
+<label class="row toggle"><i data-lucide="grid-2x2"></i><span id="labelTitle">Размер сетки в кадре</span><input id="labels" type="checkbox" class="switch" checked></label>
 <label class="row toggle"><i data-lucide="volume-2"></i>Звуковые эффекты<input id="sound" type="checkbox" class="switch" checked></label>
 </section>
 <section id="export">
@@ -115,8 +161,16 @@
 </main>
 <dialog id="guide"><button class="close" aria-label="Закрыть"><i data-lucide="x"></i></button>
 <h2>Как пользоваться</h2>
-<p><b>1. Выберите картинку</b> кнопкой, перетащите файл в окно или вставьте картинку из буфера обмена (Ctrl+V или ⌘V). Для узнаваемого силуэта выбирайте контрастную картинку. Подходят JPG, PNG, WebP, GIF, SVG, AVIF, HEIC, TIFF и другие форматы, которые открывает браузер. Для анимаций используется первый кадр. Прозрачные области станут светлыми кубиками.</p>
-<p><b>2. Выберите анимацию.</b> «Пресс» удваивает сетку в момент сжатия. В режиме «Пин-арт» цветные штифты поднимаются волной. Настройте её направление и высоту рельефа. Тёмные и насыщенные цвета поднимаются выше светлых. В меню «Текст в кадре» задайте вопрос и финальную фразу. Пустое поле отключает соответствующую надпись. При силе 100% плиты полностью смыкаются с металлическим ударом. Нажмите пробел для просмотра или перемещайте ползунок под видео.</p>
+<p><b>1. Выберите режим.</b> «Орбиты» и «Песок» работают без картинки. Для остальных режимов перетащите файл в окно или вставьте из буфера обмена (Ctrl+V или ⌘V). Подходят JPG, PNG, WebP, GIF, SVG, AVIF, HEIC, TIFF и другие форматы. Для анимаций используется первый кадр. Прозрачные области получат светлый фон.</p>
+<p><b>2. Настройте анимацию.</b></p>
+<ul>
+<li>«Пресс» удваивает сетку при каждом сжатии. При силе 100% плиты смыкаются с металлическим ударом.</li>
+<li>В «Пин-арте» штифты поднимаются волной. Тёмные и насыщенные цвета поднимаются выше светлых.</li>
+<li>В «Шариках» каждый шарик делится на четыре. Настройте высоту отскока и выберите, откуда начнётся деление. Спираль идёт от края к центру.</li>
+<li>В «Орбитах» шар отскакивает от колец и разбивает их, попадая в разрывы. Задайте число колец, скорость и направление вращения. Нажмите «Новая траектория», чтобы изменить путь шара.</li>
+<li>В режиме «Песок» лезвие срезает цветные слои. Выберите палитру, рельеф среза и плотность скрутки. Чем больше срезов, тем тоньше лента.</li>
+</ul>
+<p>В разделе «Текст в кадре» задайте вопрос и финальную фразу. Пустое поле отключает надпись. Нажмите пробел для просмотра или перемещайте ползунок под видео.</p>
 <p><b>3. Сгенерируйте MP4.</b> После обработки в центре откроется готовый ролик. Нажмите ▶ для просмотра. Кнопка «Скачать MP4» сохранит его на устройстве. Во время экспериментов предыдущий ролик доступен до следующей успешной генерации или перезагрузки страницы.</p>
 <p class="muted">Файлы остаются на вашем устройстве. Картинку, движение и звук обрабатывают локальные скрипты.</p>
 </dialog>

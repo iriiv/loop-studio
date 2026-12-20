@@ -1,5 +1,5 @@
 {
-  "name": "pixel-press",
+  "name": "loop-studio",
   "private": true,
   "scripts": {
     "build": "node build.cjs",

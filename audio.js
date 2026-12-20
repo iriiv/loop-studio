@@ -1,6 +1,7 @@
-// Pixel Press • mono PCM for both Web Audio and the video encoder.
+// Loop Studio • mono PCM for both Web Audio and the video encoder.
 // The same timing and seed produce the same take on every playback.
-;(function (host) {
+import {marbleTiming} from './src/marble-timing.js';
+
 const {sin, exp, min, max} = Math;
 const tau = 2 * Math.PI;
 
@@ -51,7 +52,52 @@ function soundStage(seconds, count, sampleRate) {
   return {cycle, random, mix, noiseBand, finish};
 }
 
-host.pressAudio = function pressAudio(seconds, count, sampleRate = 44100, strength = .75) {
+export function sandAudio(seconds, count, sampleRate = 44100, strength = .65) {
+  const {random, mix, noiseBand, finish} = soundStage(seconds, 1, sampleRate);
+  const cycle = seconds / count;
+  for (let i = 0; i < count; i++) {
+    const at = u => (i + u) * cycle;
+    const cut = cycle * .56;
+    const friction = noiseBand(230, 2450);
+    const grit = noiseBand(1050, 4450);
+    const roll = noiseBand(80, 660);
+    const turns = 2.4 + 3.2 * strength + .25 * random();
+
+    // The curl grows as the blade advances, slowing its soft rolling pulses.
+    mix(at(.10), cut, (t, u) => {
+      const edge = min(1, u * 13, (1 - u) * 11);
+      const pressure = edge * (.55 + .45 * sin(Math.PI * u));
+      const pulse = .76 + .24 * sin(tau * turns * u * (1.45 - .45 * u));
+      return pressure * (.32 * friction() + .13 * grit() +
+        (.38 + .47 * u) * pulse * roll());
+    });
+
+    // Short, independently damped clusters of grains coming loose.
+    const grains = Math.round(28 + cut * 38);
+    for (let j = 0; j < grains; j++) {
+      const u = (j + random()) / grains;
+      const crunch = noiseBand(480, 1900 + random() * 2000);
+      const gain = (.09 + .24 * random()) * (.42 + .58 * sin(Math.PI * u));
+      mix(at(.10) + cut * u, .012 + .032 * random(), (t, v) =>
+        gain * crunch() * sin(Math.PI * v) * exp(-2.8 * v));
+    }
+
+    const crumble = noiseBand(120, 1460);
+    const settle = noiseBand(60, 440);
+    const pitch = 57 + 10 * random();
+    mix(at(.79), min(.32, cycle * .20), (t, u) => {
+      const thud = sin(tau * (pitch * t + .82 * (1 - exp(-53 * t))));
+      return (1 - exp(-280 * t)) * (1 - u) *
+        (.24 * thud * exp(-27 * t) + 1.24 * settle() * exp(-17 * t) +
+         .46 * crumble() * exp(-12 * t));
+    });
+    const slide = noiseBand(260, 1550);
+    mix(at(.77), cycle * .22, (t, u) => .14 * slide() * sin(Math.PI * u));
+  }
+  return finish();
+}
+
+export function pressAudio(seconds, count, sampleRate = 44100, strength = .75) {
   const {cycle, random, mix, noiseBand, finish} = soundStage(seconds, count, sampleRate);
   const pressure = min(1, max(0, (strength - .9) * 10));
   const steel = pressure * pressure * (3 - 2 * pressure);
@@ -149,9 +195,9 @@ host.pressAudio = function pressAudio(seconds, count, sampleRate = 44100, streng
   });
 
   return finish();
-};
+}
 
-host.pinAudio = function pinAudio(seconds, count, sampleRate = 44100, strength = .75) {
+export function pinAudio(seconds, count, sampleRate = 44100, strength = .75) {
   const {cycle, random, mix, noiseBand, finish} = soundStage(seconds, count, sampleRate);
   const lift = .74 + .26 * strength;
 
@@ -207,5 +253,106 @@ host.pinAudio = function pinAudio(seconds, count, sampleRate = 44100, strength =
     });
   });
   return finish();
-};
-})(typeof window === 'undefined' ? globalThis : window);
+}
+
+export function orbitAudio(seconds, events, sampleRate = 44100) {
+  const {mix, noiseBand, finish} = soundStage(seconds, 1, sampleRate);
+  const scale = [293.66, 329.63, 369.99, 440, 493.88];
+  const pitch = step => scale[step % 5] * 2 ** Math.floor(step / 5);
+  const rings = (events.at(-1)?.index ?? 0) + 1;
+
+  function chime(at, hz, gain, duration) {
+    mix(at, duration, (t, u) => {
+      const p = tau * hz * t;
+      const tone = sin(p) + .25 * sin(p * 1.004) + .18 * sin(2 * p) * exp(-9 * t);
+      return gain * (1 - exp(-480 * t)) * exp(-4.3 * u) * (1 - u) * tone;
+    });
+  }
+
+  // Keep the melody in a comfortable register even with many rings.
+  let previous = -1;
+  for (const {time, type, index, last} of events) {
+    const step = Math.floor(index * 9 / max(9, rings));
+    const gain = Math.sqrt(min(1, (time - previous) / .12));
+    previous = time;
+    if (type === 'bounce') {
+      const hz = pitch(step);
+      mix(time, .23, (t, u) => {
+        const p = tau * hz * t + 1.2 * (1 - exp(-100 * t));
+        return gain * (1 - exp(-1100 * t)) * exp(-19 * t) * (1 - u) *
+          (.23 * sin(p) + .12 * sin(p / 2) + .06 * sin(2 * p) * exp(-34 * t));
+      });
+      continue;
+    }
+
+    const air = noiseBand(900, 4100);
+    mix(time, .32, (t, u) => .13 * gain * air() * (1 - exp(-160 * t)) * exp(-5 * u) * (1 - u));
+    if (last) {
+      // D major, resolving the last run on a high D.
+      [0, 3, 5, 7, 8, 10].forEach((note, i) => {
+        chime(time + i * .084, pitch(note), .20 - i * .019, 1.5);
+      });
+    } else {
+      [0, 2, 5].forEach((offset, i) => {
+        chime(time + i * .048, pitch(step + offset), gain * (.19 - i * .047), .56);
+      });
+    }
+  }
+  return finish();
+}
+
+export function marbleAudio(seconds, count, sampleRate = 44100, strength = .75, pattern = 'wave') {
+  const {cycle, random, mix, noiseBand, finish} = soundStage(seconds, count, sampleRate);
+
+  // A soft stretch, then a short upward pitch bend as the ball separates.
+  function split(at, hz, gain) {
+    const air = noiseBand(230, 1600);
+    mix(at - .08, .08, (t, u) => gain * .58 * air() * sin(Math.PI * u));
+    mix(at, .32, (t, u) => {
+      const p = tau * hz * (1.42 * t - .034 * (1 - exp(-24 * t)));
+      return gain * (1 - exp(-550 * t)) * exp(-16 * t) * (1 - u) *
+        (sin(p) + .25 * sin(p * .5) + .16 * sin(2 * p));
+    });
+  }
+
+  function tap(at, hz, gain, decay) {
+    const contact = noiseBand(620, 4200);
+    mix(at, 6 / decay, (t, u) => {
+      const p = tau * hz * t;
+      const body = sin(p) + .22 * sin(2.01 * p) + .12 * sin(3.92 * p) * exp(-31 * t);
+      return gain * (1 - exp(-1040 * t)) * (1 - u * u) *
+        (body * exp(-decay * t) + .65 * contact() * exp(-195 * t));
+    });
+  }
+
+  const notes = [261.63, 329.63, 392, 523.25, 659.26, 783.99];
+  for (let level = 0; level < count; level++) {
+    const n = 2 ** level, events = [];
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      events.push(marbleTiming(n, x, z, strength, pattern));
+    }
+    // Sample one actual trajectory per audible cluster. This bounds the
+    // work for 64×64 and keeps simultaneous rows from adding in phase.
+    events.sort((a, b) => a.split - b.split);
+    const hits = [];
+    for (let i = 0; i < events.length;) {
+      let end = i + 1;
+      while (end < events.length && (events[end].split - events[i].split) * cycle < .044) end++;
+      hits.push(events[i + Math.floor(random() * (end - i))]);
+      i = end;
+    }
+    const gain = (.8 + .2 * strength) / Math.sqrt(hits.length);
+    const at = phase => (level + phase) * cycle;
+    for (const hit of hits) {
+      const hz = notes[level] * (.98 + .04 * random());
+      split(at(hit.split), hz * .64, .54 * gain);
+      tap(at(hit.land), hz, .38 * gain, 15 + level * 2);
+      tap(at(hit.land) + .014, hz * 1.5, .21 * gain, 19 + level * 2);
+      tap(at(hit.rebound), hz * 2, .17 * gain * strength, 27);
+    }
+  }
+
+  // Resolve the rising pattern as the original image comes into focus.
+  notes.forEach((hz, i) => tap(seconds - 2 + i * .14, hz * 1.5, .095 - .008 * i, 4.7));
+  return finish();
+}
