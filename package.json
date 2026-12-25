@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "build": "node build.cjs",
-    "test": "node tests/browser.cjs"
+    "test": "node tests/browser.cjs",
+    "test:rhythm": "node tests/art.cjs && node tests/rhythm.cjs && node tests/recorder.cjs && node tests/forest.cjs && node tests/blocks.cjs",
+    "ai": "node studio-ai.cjs"
   },
   "devDependencies": {
     "@fontsource-variable/manrope": "^5.3.2",

@@ -201,3 +201,146 @@ header .wrap{position:relative}
 #blade button{height:56px;flex-direction:column;gap:5px;font-size:12px}
 #blade svg{width:39px;height:14px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:640px){#sandSource{padding:14px}#sandTheme i{height:46px}}
+
+/* Rhythm editor */
+#mode{width:min(592px,56vw)}
+@media(min-width:1240px){#local{display:none}#help{border:0}}
+@media(min-width:901px) and (max-width:1020px){#mode{width:54vw}#mode button{font-size:12px;gap:4px}#mode svg{width:15px}}
+@media(max-width:900px){#mode{width:100%}}
+@media(max-width:370px){#mode button{font-size:10px;min-width:0}}
+#rhythmSource h2{margin-bottom:15px}
+#unload{margin-left:auto;color:var(--muted)}
+#rhythmSource label,#rhythmControls label,#artField label{font-size:13px;font-weight:700;letter-spacing:-.18px}
+#rhythmSource .fileActions{display:flex;gap:7px}
+#rhythmSource .fileActions button{border:1px solid #dcd9ef;border-radius:10px;font-size:12.5px;font-weight:740;color:var(--accent);margin:0;height:40px;gap:5px}
+#rhythmSource .fileActions button:first-child{border-color:#b6a8fa;border-style:dashed;flex:1;width:auto}
+#chooseFolder{padding:0 10px}
+#rhythmSource button:hover,#artField button:hover{background:#f5f3ff}
+#songLabel,#artField label{display:block;margin:15px 0 7px}
+#songName,#rhythmSource input[type=number],#artPrompt{appearance:none;border:1px solid #dee1eb;border-radius:9px;height:37px;padding:0 10px;font:600 13px 'Manrope Variable',sans-serif;cursor:text;color:inherit;width:100%;background:#fff}
+#rhythmSource input[type=number]{width:76px;font-variant-numeric:tabular-nums;padding:0 5px 0 8px}
+#rhythmSource small,#artInfo,#worldHint{display:block;overflow-wrap:anywhere;margin-top:7px;line-height:1.48;font-size:11.5px}
+#matches{margin-top:5px;max-height:158px;overflow:auto;border-radius:8px;background:#f5f5fc}
+#matches button{width:100%;padding:8px 10px;font-size:12px;display:block;text-align:left;overflow-wrap:anywhere}
+#matches button:hover{background:#ede7ff}
+#fragment{margin-top:12px}
+#rhythmSource #durationField,#fades{margin-top:16px}
+#fades{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#rhythmSource #fades input{display:block;margin-top:5px;width:100%}
+#fullTrack{font-size:12px;font-weight:750;color:var(--accent);background:#f4f2ff;border-radius:8px;height:36px;padding:0 9px}
+#fullTrack[aria-pressed=true]{opacity:1;color:#226953;background:#e5f7f1;gap:3px}
+#fullTrack[aria-pressed=true]::before{content:"✓"}
+#fragment:has(#clipStart:disabled) #waveform{cursor:default}
+#waveform{width:100%;display:block;touch-action:none;cursor:crosshair;margin-top:9px;border-radius:8px}
+#rhythmSource hr{margin:14px 0}
+#tap,#autoTempo,#newCues,#artField .row>*{font-size:12px;font-weight:750;color:var(--accent);gap:5px}
+#tap,#autoTempo{background:#f4f2ff;height:35px;padding:0 9px;border-radius:8px}
+#tap:active{background:#dcd6ff}
+#beatInfo{margin-bottom:13px}
+#rhythmControls{margin-top:0}
+#worldHint{margin-bottom:16px}
+#forestTools .row{margin-top:13px}
+#forestTools a,#forestTools button{display:inline-flex;align-items:center;gap:5px;color:var(--accent);font-weight:750;font-size:12px}
+#forestTools svg{width:15px;height:15px}
+#forestLoop{background:#f2efff;padding:6px 10px;border-radius:8px}
+body.rhythm.ambient :is(.gameOnly,#chartPanel,#captions,#social){display:none}
+body.rhythm.ambient #worldHint{margin-bottom:0}
+.scenePicker{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.scenePicker button{display:block;min-width:0;overflow:hidden;border-radius:9px;background:#f4f3fb;color:#494467;font-size:11px;font-weight:750;letter-spacing:-.25px;padding-bottom:6px}
+.scenePicker canvas{width:100%;display:block;margin-bottom:5px}
+.scenePicker button:hover{background:#eeebff;color:var(--accent)}
+.scenePicker [aria-pressed=true]{box-shadow:0 0 0 2px var(--accent);color:var(--accent);background:#eeebff}
+@media(max-width:1100px){.scenePicker button{font-size:10px}}
+#blockPicker canvas,#blockPalette canvas{image-rendering:pixelated}
+#blockPicker button{font-size:clamp(9px,.91vw,11.5px)}
+#blockTools>.row{margin-top:13px;font-size:13px}
+#blockTools .row button{font-size:12px;gap:5px;color:var(--accent);font-weight:750}
+#blockTools .row svg{width:14px;height:14px}
+#allBlocks{padding:6px 8px;border-radius:7px;background:#f2efff}
+#allBlocks[aria-pressed=true]{color:white!important;background:var(--accent)}
+#blockTools .fit{margin:12px 0}
+#blockPalette{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:8px}
+#blockPalette button{border-radius:7px;background:#f4f3fa;aspect-ratio:1}
+#blockPalette button:hover{box-shadow:inset 0 0 0 1.5px #ab98ff;background:#ebe8ff}
+#blockPalette canvas{width:90%;height:auto}
+#itemControls{margin:12px 0 9px;background:#f8f7ff;border:1px solid #e6e2fc;padding:10px;border-radius:11px;font-size:12px}
+#itemControls .row:last-child{margin-top:6px}
+#itemControls #blockRemove{color:#c12e54}
+#blockLayer{position:absolute;inset:0;pointer-events:none}
+body:not(.rhythm) #blockLayer,#view[hidden]~#blockLayer,#blockLayer[inert],#player.playing #blockLayer,#player:has(#recordBanner:not([hidden])) #blockLayer{display:none}
+#blockLayer button{position:absolute;pointer-events:auto;cursor:grab;touch-action:none;user-select:none;border-radius:5px}
+#blockLayer button:hover,#blockLayer button[aria-pressed=true]{outline:2px dashed white;box-shadow:0 0 0 3px #36215caf}
+#blockLayer button:active{transform:none;cursor:grabbing}
+#cycleField{margin:0 0 16px}
+#newCues svg,#artCopy svg{width:15px}
+#artField summary{display:flex;align-items:center;gap:9px;cursor:pointer;font-weight:800;font-size:16px;letter-spacing:-.4px}
+#artField summary::-webkit-details-marker{display:none}
+#artField summary svg{color:var(--accent)}
+#artField summary svg:last-child{margin-left:auto}
+#artField details[open] summary svg:last-child{transform:rotate(180deg)}
+#artPrompt{height:112px;line-height:1.5;padding:9px;resize:vertical;font-size:12px}
+#artField .row{margin:10px 0}
+#artGenerate{font-size:12px;border-style:solid}
+#artInfo{margin-top:12px}
+#muteExportField{margin:14px 0 0;font-size:13px}
+@media(min-width:921px){body.rhythm #player:not(:fullscreen){position:sticky;top:12px}}
+@media(max-width:640px){#rhythmSource{order:-2}body.rhythm #player{order:-3}}
+
+/* Hand rhythm recorder */
+#chartPanel h2{margin-bottom:13px}
+#hitCount{margin-left:auto;font-size:12px;letter-spacing:0;padding:4px 9px;border-radius:20px;background:#f3f1ff;color:var(--accent);line-height:16px}
+#chartPanel button{font-size:12px;font-weight:760}
+#chartPanel button svg{width:16px;height:16px}
+#chartPanel small,#gameInfo{display:block;font-size:11.5px;line-height:1.5;margin-top:9px}
+.chartActions,#recordPads{display:grid;grid-template-columns:1.14fr 1fr;gap:8px;margin-top:12px}
+.chartActions button,#saveGame{border-radius:10px;height:40px}
+#tryGame,#saveGame{background:#f0eeff;color:var(--accent)}
+#tryGame:hover,#saveGame:hover{background:#e5e1ff}
+.recordDot{width:10px;height:10px;background:currentColor;border-radius:50%}
+#chartPanel.live #record{background:#dc254a}
+#chartPanel.live .recordDot{border-radius:2px}
+#chartPanel.live #hitCount{color:#c61e4f;background:#fff0f5}
+#chartPanel.live #chartTip{color:#b7214c}
+#recordPads{grid-template-columns:1fr 1fr 1fr}
+#recordPads button{flex-direction:column;gap:3px;border-radius:10px;padding:8px 2px;font-size:11px;touch-action:none;user-select:none;transition:background .1s,transform .1s}
+#recordPads button:nth-child(1){color:#bc275e;background:#ffedf4;--key:#ed467e}
+#recordPads button:nth-child(2){color:#915907;background:#fff5da;--key:#dd8c17}
+#recordPads button:nth-child(3){color:#1170ab;background:#e4f7ff;--key:#149bde}
+#recordPads kbd{min-width:30px;line-height:22px;padding:0 6px;border-radius:5px;font:800 12px/22px 'Manrope Variable',sans-serif;background:#fff;box-shadow:0 2px 1px #43418622;color:inherit}
+#recordPads button.down,#recordPads button:active{background:var(--key);color:white;transform:translateY(2px)}
+#recordPads button.down kbd,#recordPads button:active kbd{color:var(--key)}
+#chartPanel .chartHead{margin:14px 0 8px;gap:4px}
+#chartPanel .chartHead button{color:#646a83;gap:4px;font-size:11px}
+#mapTime{font-size:12px;font-variant-numeric:tabular-nums}
+#timeline{display:block;width:100%;height:132px;border-radius:10px;touch-action:none}
+#hitSelection{margin-top:9px}
+#hitSelection .row{gap:4px;font-size:11.5px;font-weight:680}
+#hitAt{min-width:0;flex:1;max-width:80px;border:1px solid var(--stroke);border-radius:6px;height:30px;cursor:text;padding-left:6px;font-size:12px;font-variant-numeric:tabular-nums;appearance:textfield}
+#hitAt::-webkit-inner-spin-button{appearance:none}
+#chartPanel #hitSelection .row button{border-radius:6px;width:34px;height:30px;background:#f3f3fb;font-size:11px}
+#chartPanel #hitSelection #removeHit{color:#d33053;width:29px}
+#hitHand{margin-top:7px;padding:3px}
+#hitHand button{height:25px;font-size:11px}
+#hitHand button[aria-pressed=true]{color:var(--accent)}
+#mapTools{margin-top:10px;color:var(--accent)}
+#clearHits{color:#bb3762}
+#chartFiles{font-size:11.5px;font-weight:700;border-top:1px solid var(--stroke);margin-top:13px;padding-top:11px}
+#chartFiles summary{cursor:pointer;color:#636c86}
+#chartFiles .row{margin-top:10px;color:var(--accent)}
+#recordBanner{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:#1b163278;color:#fff;font-size:72px;font-weight:850;pointer-events:none}
+#recordBanner.rec{inset:12px auto auto 13px;border:1px solid #ffffff77;border-radius:20px;font-size:11px;line-height:1.5;background:#d92045;padding:4px 10px;letter-spacing:.5px}
+#gameDialog{width:min(97vw,490px);max-width:none;max-height:98svh;padding:13px 15px;overflow:auto}
+#gameDialog .row{gap:8px}
+#gameFrame{display:block;background:#101029;border:0;border-radius:13px;margin:9px 0;width:100%;height:min(76dvh,820px)}
+#saveGame{padding:0 12px;font-weight:760;font-size:12px;margin-left:auto}
+#gameSoundField{display:flex;gap:4px;align-items:center;cursor:pointer;font-size:12px}
+#gameSound{accent-color:var(--accent)}
+#gameInfo{margin-top:5px;font-size:11px}
+#gameDialog::backdrop{background:#090728a8}
+@media(max-width:640px){
+  body.rhythm .right{display:contents}
+  #chartPanel{order:-2}
+  #gameDialog{padding:10px}
+  #gameFrame{height:calc(94dvh - 136px)}
+  #saveGame{padding:0 7px;font-size:11px;gap:3px}
+}

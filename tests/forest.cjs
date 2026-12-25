@@ -1,0 +1,71 @@
+const {chromium}=require('playwright')
+const path=require('node:path')
+const {pathToFileURL}=require('node:url')
+const assert=require('node:assert/strict')
+const {emptyWav}=require('./rhythm.cjs')
+
+async function test(){
+  const browser=await chromium.launch({channel:'chrome',args:[process.platform==='darwin'?'--use-angle=metal':'--enable-unsafe-swiftshader']})
+  try{
+    const p=await browser.newPage({viewport:{width:1360,height:930},acceptDownloads:true})
+    const errors=[]
+    p.on('pageerror',e=>errors.push(e.message))
+    await p.goto(pathToFileURL(path.resolve('index.html')).href+'#1812')
+    await p.evaluate(()=>document.getElementById('forestStill').decode())
+    assert.equal(await p.inputValue('#world'),'retreat')
+    assert.equal(await p.inputValue('#duration'),'16')
+    assert(await p.isChecked('#forestOnly'))
+    for(const id of ['chartPanel','captions','tempo','artField','strength','social','cycleField']){
+      assert(!await p.isVisible('#'+id),id+' should be hidden')
+    }
+    const seek=t=>p.evaluate(t=>{
+      const seek=document.getElementById('seek')
+      seek.value=t
+      seek.dispatchEvent(new Event('input'))
+      return document.getElementById('view').toDataURL()
+    },t)
+    const frame=await seek(0)
+    assert(frame.length>250000,'Missing forest background')
+    assert(frame!==await seek(4),'Missing movement')
+    assert(frame===await seek(16),'Loop seam')
+    await p.uncheck('#forestOnly')
+    assert(await p.isVisible('#chartPanel'))
+    assert(frame!==await seek(0),'Missing game')
+    await p.click('#customChart')
+    assert(await p.isDisabled('#video'))
+    await p.check('#forestOnly')
+    assert(await p.isEnabled('#video'),'Empty chart must not block landscape')
+    await p.selectOption('#world','candy')
+    assert(await p.isVisible('#chartPanel'))
+    await p.selectOption('#world','retreat')
+    await p.click('#forestLoop')
+    assert(frame===await seek(0))
+    if(process.env.FOREST_DEMO){
+      await p.selectOption('#resolution','1080')
+      await p.click('#fps [data-v="30"]')
+      await p.click('#video')
+      await p.waitForFunction(()=>{
+        const v=document.getElementById('movie')
+        return !document.getElementById('warn').hidden||(!v.hidden&&v.readyState>=2)
+      },null,{timeout:180000})
+      assert(!await p.isVisible('#warn'),await p.textContent('#warn'))
+      const info=await p.locator('#movie').evaluate(v=>[v.videoWidth,v.videoHeight,v.duration,v.captureStream().getAudioTracks().length])
+      assert.deepEqual(info,[1080,1920,16,0])
+      const [file]=await Promise.all([p.waitForEvent('download'),p.click('#save')])
+      await file.saveAs(process.env.FOREST_DEMO)
+      await p.click('#edit')
+      console.log('Landscape preview OK',info)
+    }
+    await p.setInputFiles('#songFile',{name:'test.wav',mimeType:'audio/wav',buffer:emptyWav(19.5)})
+    await p.waitForSelector('#waveform')
+    assert.equal(await p.inputValue('#duration'),'19.5')
+    assert(!await p.isVisible('#forestLoop'))
+    assert(!await p.isVisible('#chartPanel'))
+    assert(await seek(3)===await seek(19))
+    await p.click('#mode [data-v="press"]')
+    assert(await p.isVisible('#strength'))
+    assert.deepEqual(errors,[])
+    console.log('Forest loop and editor OK')
+  }finally{await browser.close()}
+}
+test().catch(e=>{console.error(e);process.exitCode=1})

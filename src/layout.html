@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loop Studio — генератор залипательных видео</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%20fill%3D%22none%22%20aria-hidden%3D%22true%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20fill%3D%22%236745ed%22%20rx%3D%2210%22%2F%3E%3Cpath%20d%3D%22M18%2018C15%2014%2013.5%2012%2011%2012a6%206%200%200%200%200%2012c5%200%208.5-12%2014-12a6%206%200%200%201%200%2012c-2.5%200-4-2-7-6Z%22%20stroke%3D%22white%22%20stroke-width%3D%223.3%22%2F%3E%3Ccircle%20cx%3D%2225%22%20cy%3D%2212%22%20r%3D%223.4%22%20fill%3D%22%23ffda74%22%2F%3E%3C%2Fsvg%3E">
+<style id="studioFont">/*FONT*/</style>
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -16,11 +17,39 @@
 <button data-v="marbles"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="6.5" r="4"/><circle cx="6.5" cy="16.5" r="4"/><circle cx="17.5" cy="16.5" r="4"/></svg>Шарики</button>
 <button data-v="orbits"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-6-8.5M7 12a5 5 0 1 0 5-5"/><circle cx="19" cy="5" r="2" fill="currentColor" stroke="none"/></svg>Орбиты</button>
 <button data-v="sand" title="Кинетический песок"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Песок</button>
+<button data-v="rhythm" title="Ритм для рук"><i data-lucide="audio-lines"></i>Ритм</button>
 </div>
 <div class="row links"><span id="local"><i></i>Локальный режим</span><button id="help"><i data-lucide="circle-question-mark"></i>Как пользоваться</button></div>
 </div></header>
 <main class="wrap">
 <div class="column left">
+<section id="rhythmSource" hidden>
+<h2><i data-lucide="music"></i>Музыка<button id="unload" aria-label="Убрать аудио" title="Убрать аудио" hidden><i data-lucide="x"></i></button></h2>
+<input id="songFile" type="file" accept="audio/*,.wav,.mp3,.aac,.m4a,.ogg,.flac,.opus" hidden>
+<input id="songFolder" type="file" webkitdirectory multiple hidden>
+<div class="fileActions"><button id="chooseSong" class="drop"><i data-lucide="upload"></i>Загрузить трек</button><button id="chooseFolder" title="Подключить папку с музыкой" aria-label="Подключить папку с музыкой"><i data-lucide="folder-open"></i>Папка</button></div>
+<label for="songName" id="songLabel">Название в кадре</label>
+<input id="songName" type="text" maxlength="80" placeholder="Название песни" autocomplete="off">
+<div id="matches" hidden></div>
+<small id="songInfo" role="status">Без файла доступна немая анимация. Для поиска по названию выберите папку.</small>
+<div id="fragment" hidden>
+<div class="row"><label for="clipStart">Начало, с</label><input type="number" step=".01" min="0" value="0" id="clipStart"><button id="fullTrack" title="Вернуть весь трек с начала">Весь трек</button></div>
+<canvas width="768" height="142" id="waveform" title="Нажмите или проведите по волне для выбора фрагмента" aria-label="Выбор фрагмента трека"></canvas>
+<div class="row"><small id="clipTimes"></small><small id="trackLength"></small></div>
+</div>
+<div id="fades">
+<label for="fadeIn">Появление, с<input id="fadeIn" type="number" min="0" max="3" step=".1" value="0.7"></label>
+<label for="fadeOut">Затухание, с<input id="fadeOut" type="number" min="0" max="3" step=".1" value="1"></label>
+</div>
+<small>Для картинки и звука. 0 отключает переход.</small>
+<div class="gameOnly">
+<hr>
+<div class="row"><label for="tempo">BPM</label><input id="tempo" type="number" min="30" max="300" step="any" value="120"><button id="tap" title="Нажмите в такт не менее трёх раз">Отбить</button><button id="autoTempo" title="Вернуть определённый темп и фазу">Авто</button></div>
+<small id="beatInfo"></small>
+<label class="row" for="sync">Сдвиг подсказок<output id="syncValue">0 мс</output></label>
+<input type="range" id="sync" min="-500" max="500" value="0" step="5">
+</div>
+</section>
 <section id="source">
 <h2><i data-lucide="image"></i>Изображение</h2>
 <div class="file"><canvas id="thumb" width="128" height="128"></canvas><div><b id="filename">Клубника.png</b><small id="dimensions">512 × 512 px</small></div><button id="restore" hidden title="Вернуть пример" aria-label="Вернуть пример"><i data-lucide="rotate-ccw"></i></button></div>
@@ -48,6 +77,49 @@
 </section>
 <section>
 <h2><i data-lucide="sliders-horizontal"></i>Анимация</h2>
+<div class="field" id="rhythmControls" hidden>
+<label for="world">Стиль сцены</label>
+<div class="select"><select id="world">
+<option value="auto">Авто по звучанию</option>
+<option value="blocks">Кубические миры · Все</option>
+<option value="retreat">1812 · Серый лес</option>
+<option value="holiday">Новый год · Все пейзажи</option>
+<option value="candy">Поп · Сладкие острова</option>
+<option value="neon">Электро · Неоновый город</option>
+<option value="forest">Лоу-фай · Волшебный лес</option>
+<optgroup id="blockOptions" label="Кубические миры"></optgroup>
+<optgroup label="Новогодние пейзажи">
+<option value="snow">Зимний город</option>
+<option value="bakery">Пряничная деревня</option>
+<option value="aurora">Ледяной дворец</option>
+<option value="midnight">Полночь на площади</option>
+</optgroup>
+</select><i data-lucide="chevron-down"></i></div>
+<div class="scenePicker" id="winterPicker" hidden role="group" aria-label="Выбрать зимний пейзаж"></div>
+<div id="blockTools" hidden>
+<div class="scenePicker" id="blockPicker" role="group" aria-label="Выбрать кубический мир"></div>
+<div class="row"><button id="allBlocks">Все миры в такт</button><button id="blockSave"><i data-lucide="download"></i>Фон PNG</button></div>
+<label class="row fit">Только пейзаж<input id="blockOnly" type="checkbox" class="switch"></label>
+<label class="row fit gameOnly">Декорации вдоль пути<input id="blockProps" type="checkbox" class="switch" checked></label>
+<div class="row"><strong>Добавить предмет</strong><small id="blockCount"></small></div>
+<div id="blockPalette" role="group" aria-label="Добавить предмет в кадр"></div>
+<div id="itemControls" hidden>
+<div class="row"><label for="blockSize" id="itemLabel"></label><output id="sizeLabel" for="blockSize"></output></div>
+<input type="range" id="blockSize" min="48" max="288" step="8" value="112">
+<div class="row"><button id="itemSave"><i data-lucide="download"></i>Предмет PNG</button><button id="blockRemove"><i data-lucide="trash-2"></i>Удалить</button></div>
+</div>
+</div>
+<div id="forestTools" hidden>
+<label class="row fit">Только пейзаж<input id="forestOnly" type="checkbox" class="switch" checked></label>
+<div class="row"><a id="forestSave" download="Forest 1812.png"><i data-lucide="download"></i>Скачать PNG</a><button id="forestLoop">Цикл 16 с</button></div>
+</div>
+<small id="worldHint"></small>
+<label class="row fit" id="cycleField">Менять сцены в такт<input id="cycleWorlds" type="checkbox" class="switch"></label>
+<div class="row gameOnly"><label>Сложность</label><button id="newCues" title="Изменить порядок рук"><i data-lucide="shuffle"></i>Сменить порядок</button></div>
+<div class="segment gameOnly" id="difficulty" role="group" aria-label="Сложность">
+<button data-v="easy">Легко</button><button data-v="normal" aria-pressed="true">Средне</button><button data-v="hard">Сложно</button>
+</div>
+</div>
 <div class="field" id="gridField"><label>Финальная сетка</label>
 <div class="segment" id="grid" role="group" aria-label="Финальная сетка">
 <button data-v="8">8×8</button><button data-v="16">16×16</button><button data-v="32" aria-pressed="true">32×32</button><button data-v="64">64×64</button>
@@ -60,9 +132,9 @@
 <div class="segment" id="slices" role="group" aria-label="Количество срезов">
 <button data-v="4">4</button><button data-v="6" aria-pressed="true">6</button><button data-v="8">8</button><button data-v="10">10</button>
 </div></div>
-<div class="field"><label for="duration" class="row">Длительность<output id="seconds">14 с</output></label>
+<div class="field" id="durationField"><label for="duration" class="row">Длительность<output id="seconds">14 с</output></label>
 <input id="duration" type="range" min="8" max="24" value="14"></div>
-<div class="field"><label for="strength" class="row"><span id="strengthTitle">Сила сжатия</span><output id="power">75%</output></label>
+<div class="field gameOnly"><label for="strength" class="row"><span id="strengthTitle">Сила сжатия</span><output id="power">75%</output></label>
 <input id="strength" type="range" min="0" max="100" step="1" value="75"></div>
 <div class="field" id="movement" hidden><label>Движение волны</label>
 <div class="segment" id="pattern" role="group" aria-label="Движение волны">
@@ -117,6 +189,40 @@
 </div>
 </div>
 <div class="column right">
+<section id="chartPanel" hidden>
+<h2><i data-lucide="keyboard"></i>Свой ритм<span id="hitCount"></span></h2>
+<div class="segment" id="chartMode" role="group" aria-label="Расположение ударов">
+<button id="automatic" aria-pressed="true">Авто</button><button id="customChart" aria-pressed="false">Мои удары</button>
+</div>
+<div class="chartActions">
+<button id="record" class="primary"><span class="recordDot"></span><span id="recordLabel">Записать</span></button>
+<button id="tryGame"><i data-lucide="gamepad-2"></i>Играть</button>
+</div>
+<div id="manualControls" hidden>
+<div class="row chartHead"><button id="rewind" title="Перейти к началу"><i data-lucide="skip-back"></i>В начало</button><output id="mapTime"></output><button id="undoHit" title="Отменить правку"><i data-lucide="undo-2"></i>Отмена</button></div>
+<canvas id="timeline" aria-label="Дорожки ударов левой и правой руки"></canvas>
+<div id="hitSelection" hidden>
+<div class="row">
+<label for="hitAt">Время, с</label><input id="hitAt" type="number" step=".001" min="0">
+<button id="earlier" title="На 20 мс раньше">−20</button><button id="later" title="На 20 мс позже">+20</button>
+<button id="removeHit" aria-label="Удалить удар"><i data-lucide="trash-2"></i></button>
+</div>
+<div class="segment" id="hitHand" role="group" aria-label="Рука для выбранного удара">
+<button data-lane="L">Левая</button><button data-lane="B">Обе</button><button data-lane="R">Правая</button>
+</div>
+</div>
+</div>
+<div id="recordPads">
+<button data-tap="L"><kbd>F</kbd>Левая</button><button data-tap="B"><kbd>Пробел</kbd>Обе</button><button data-tap="R"><kbd>J</kbd>Правая</button>
+</div>
+<small id="chartTip" role="status"></small>
+<div class="row" id="mapTools" hidden><button id="takeAuto">Взять из авто</button><button id="clearHits">Очистить</button></div>
+<details id="chartFiles"><summary>Сохранить или открыть разметку</summary>
+<div class="row"><button id="exportChart">Сохранить JSON</button><button id="openChart">Открыть JSON</button></div>
+<input id="chartFile" type="file" accept=".json,application/json" hidden>
+<small>Только время ударов и руки. Музыка в файл не входит.</small>
+</details>
+</section>
 <section id="options">
 <h2><i data-lucide="film"></i>Параметры видео</h2>
 <div class="field"><label for="resolution">Разрешение</label>
@@ -135,12 +241,13 @@
 <input id="ending" type="text" maxlength="48" value="Did you get it?" placeholder="Без текста" autocomplete="off"></div>
 </details>
 <hr>
-<label class="row toggle"><i data-lucide="grid-2x2"></i><span id="labelTitle">Размер сетки в кадре</span><input id="labels" type="checkbox" class="switch" checked></label>
-<label class="row toggle"><i data-lucide="volume-2"></i>Звуковые эффекты<input id="sound" type="checkbox" class="switch" checked></label>
+<label class="row toggle gameOnly"><i data-lucide="grid-2x2"></i><span id="labelTitle">Размер сетки в кадре</span><input id="labels" type="checkbox" class="switch" checked></label>
+<label class="row toggle"><i data-lucide="volume-2"></i><span id="soundLabel">Звуковые эффекты</span><input id="sound" type="checkbox" class="switch" checked></label>
 </section>
 <section id="export">
 <h2><i data-lucide="download"></i>Экспорт</h2>
 <div class="row" id="summary"><span id="format"></span><span id="length"></span></div>
+<label id="muteExportField" class="row fit" hidden>MP4 без музыки<input type="checkbox" id="muteExport" class="switch"></label>
 <small id="note">Сначала посмотрите готовый ролик, потом решите, скачивать ли его.</small>
 <div id="actions">
 <button class="primary" id="video"><i data-lucide="clapperboard"></i>Сгенерировать MP4</button>
@@ -152,6 +259,18 @@
 </div>
 <div id="warn" role="alert" hidden></div>
 </section>
+<section id="artField" hidden>
+<details><summary><i data-lucide="image"></i>Свой фон и ИИ<i data-lucide="chevron-down"></i></summary>
+<input id="wallpaper" type="file" accept="image/*" hidden>
+<button id="artUpload" class="drop"><i data-lucide="upload"></i>Загрузить фон</button>
+<div class="row" id="artTools" hidden><a id="artSave" download="Loop Studio.png">Сохранить фон</a><button id="clearArt">Сбросить</button></div>
+<label for="artPrompt">Промпт для ChatGPT</label>
+<textarea id="artPrompt" maxlength="1800" rows="5"></textarea>
+<div class="row"><button id="artRefresh">По текущей теме</button><button id="artCopy"><i data-lucide="copy"></i>Копировать</button></div>
+<button id="artGenerate" class="drop" hidden>Создать фон · платный API</button>
+<small id="artInfo" role="status">Скопируйте промпт в ChatGPT и загрузите полученный фон. Для прямого подключения нужен локальный сервер с OPENAI_API_KEY.</small>
+</details>
+</section>
 <section id="social">
 <h2><i data-lucide="file-text"></i>Описание для TikTok</h2>
 <textarea id="post" lang="en" spellcheck="false" aria-label="Описание ролика для TikTok"></textarea>
@@ -159,11 +278,23 @@
 </section>
 </div>
 </main>
+<dialog id="gameDialog" aria-label="Мини-игра">
+<div class="row"><strong>Поймай ритм</strong><button id="closeGame" aria-label="Закрыть игру"><i data-lucide="x"></i></button></div>
+<iframe id="gameFrame" title="Повтори ритм" sandbox="allow-scripts"></iframe>
+<div class="row"><label id="gameSoundField"><input id="gameSound" type="checkbox"> С музыкой</label>
+<button id="saveGame"><i data-lucide="download"></i>Скачать игру HTML</button></div>
+<small id="gameInfo" role="status"></small>
+</dialog>
 <dialog id="guide"><button class="close" aria-label="Закрыть"><i data-lucide="x"></i></button>
 <h2>Как пользоваться</h2>
-<p><b>1. Выберите режим.</b> «Орбиты» и «Песок» работают без картинки. Для остальных режимов перетащите файл в окно или вставьте из буфера обмена (Ctrl+V или ⌘V). Подходят JPG, PNG, WebP, GIF, SVG, AVIF, HEIC, TIFF и другие форматы. Для анимаций используется первый кадр. Прозрачные области получат светлый фон.</p>
+<p><b>1. Выберите режим.</b> «Орбиты», «Песок» и «Ритм» работают без картинки. Для остальных режимов перетащите файл в окно или вставьте из буфера обмена (Ctrl+V или ⌘V). Подходят JPG, PNG, WebP, GIF, SVG, AVIF, HEIC, TIFF и другие форматы. Для анимаций используется первый кадр. Прозрачные области получат светлый фон.</p>
 <p><b>2. Настройте анимацию.</b></p>
 <ul>
+<li>В «Ритме» выберите аудиофайл или найдите его в своей папке. По умолчанию используется весь трек. Для отрывка уменьшите длительность и выберите начало на волне. Кнопка «Весь трек» вернёт полную запись. «Появление» и «Затухание» управляют картинкой и звуком одновременно. Для уточнения темпа нажмите «Отбить» несколько раз в такт во время просмотра и подстройте сдвиг. Розовые сердечки означают левую руку, голубые звёзды — правую, золотая пара — обе руки.</li>
+<li>В меню «Стиль сцены» выберите «Новый год · Все пейзажи» для смены зимних декораций в такт. Нажмите на миниатюру, чтобы оставить один пейзаж на весь ролик.</li>
+<li>В «Кубических мирах» нажмите на предмет и перетащите его в нужное место на паузе. Настройте размер ползунком. «Предмет PNG» сохранит выделенный предмет на прозрачном фоне. «Фон PNG» сохранит пейзаж с вашими предметами без игровых элементов.</li>
+<li>Для музыкального фона выберите «1812 · Серый лес» и загрузите свой трек. «Только пейзаж» скрывает все игровые элементы. Без трека кнопка «Цикл 16 с» ставит длительность одного повтора и отключает затемнение по краям ролика.</li>
+<li>В блоке «Свой ритм» нажмите «Записать». После отсчёта нажимайте F для левой руки и J для правой, пробел или F и J вместе для обеих. Esc завершит запись. На паузе ставьте и перемещайте удары на дорожках. «Играть» откроет мини-игру с подсчётом попаданий. Её можно скачать как HTML и передать друзьям. Для публикации видео используйте «Сгенерировать MP4».</li>
 <li>«Пресс» удваивает сетку при каждом сжатии. При силе 100% плиты смыкаются с металлическим ударом.</li>
 <li>В «Пин-арте» штифты поднимаются волной. Тёмные и насыщенные цвета поднимаются выше светлых.</li>
 <li>В «Шариках» каждый шарик делится на четыре. Настройте высоту отскока и выберите, откуда начнётся деление. Спираль идёт от края к центру.</li>
@@ -172,10 +303,12 @@
 </ul>
 <p>В разделе «Текст в кадре» задайте вопрос и финальную фразу. Пустое поле отключает надпись. Нажмите пробел для просмотра или перемещайте ползунок под видео.</p>
 <p><b>3. Сгенерируйте MP4.</b> После обработки в центре откроется готовый ролик. Нажмите ▶ для просмотра. Кнопка «Скачать MP4» сохранит его на устройстве. Во время экспериментов предыдущий ролик доступен до следующей успешной генерации или перезагрузки страницы.</p>
-<p class="muted">Файлы остаются на вашем устройстве. Картинку, движение и звук обрабатывают локальные скрипты.</p>
+<p class="muted">Файлы остаются на вашем устройстве. Анализ и рендер выполняются локально. Только при явном запуске генерации фона по API текст промпта передаётся в OpenAI.</p>
 </dialog>
 <div id="drag" hidden>Отпустите изображение здесь</div>
+<img hidden id="forestStill" alt="" src="data:image/png;base64,/*FOREST*/">
 <!--WORKER-->
+<!--GAME-->
 <!--LICENSES-->
 <script>/*APP*/</script>
 </body></html>

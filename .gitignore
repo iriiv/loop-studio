@@ -3,6 +3,10 @@ node_modules/
 __pycache__/
 
 *.zip
+.env
+.env.*
+*.dat
 *.blend*
 *.mp4
 !examples/Шарики.mp4
+!examples/Block Beats/Block Beats.mp4
